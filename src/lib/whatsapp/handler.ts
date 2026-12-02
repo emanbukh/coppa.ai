@@ -247,77 +247,139 @@ export async function handleWhatsAppMessage(
 }
 
 // ---------------------------------------------------------------------------
-// PDF generation (minimal, text-only report)
+// PDF generation (pdfkit — proper fonts, markdown-aware)
 // ---------------------------------------------------------------------------
 
 async function generateReplyPdf(content: string, documentName: string, agentId: string): Promise<string> {
-  const title = `Table 4 Review Report`;
-  const date = new Date().toISOString().slice(0, 10);
-  const header = `${title}\nDocument: ${documentName}\nReviewed by: ${agentId.toUpperCase()}\nDate: ${date}\n${"─".repeat(60)}`;
-  const fullText = `${header}\n\n${content}`;
+  const PDFDocument = (await import("pdfkit")).default;
 
-  // Wrap text to ~80 chars per line for PDF.
-  const lines = fullText.split("\n").flatMap((line) => {
-    if (line.length <= 80) return [line];
-    const wrapped: string[] = [];
-    let remaining = line;
-    while (remaining.length > 80) {
-      let breakAt = remaining.lastIndexOf(" ", 80);
-      if (breakAt < 40) breakAt = 80;
-      wrapped.push(remaining.slice(0, breakAt));
-      remaining = remaining.slice(breakAt).trimStart();
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 50 });
+    const chunks: Buffer[] = [];
+    doc.on("data", (c: Buffer) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks).toString("base64")));
+    doc.on("error", reject);
+
+    const pageWidth = doc.page.width - 100; // margins
+    const date = new Date().toISOString().slice(0, 10);
+
+    // Header
+    doc.fontSize(18).font("Helvetica-Bold").text("coursefile.ai", { align: "center" });
+    doc.moveDown(0.3);
+    doc.fontSize(14).text("Table 4 Review Report", { align: "center" });
+    doc.moveDown(0.5);
+    doc.fontSize(9).font("Helvetica")
+      .text(`Document: ${documentName}    |    Reviewed by: ${agentId.toUpperCase()}    |    Date: ${date}`, { align: "center" });
+    doc.moveDown(0.3);
+    doc.moveTo(50, doc.y).lineTo(50 + pageWidth, doc.y).lineWidth(1).stroke();
+    doc.moveDown(0.8);
+
+    // Parse and render markdown-ish content
+    const lines = content.split("\n");
+    for (const line of lines) {
+      if (doc.y > doc.page.height - 80) {
+        doc.addPage();
+      }
+
+      const trimmed = line.trim();
+
+      // Headings
+      if (trimmed.startsWith("### ")) {
+        doc.moveDown(0.5);
+        doc.fontSize(12).font("Helvetica-Bold").text(trimmed.slice(4), { width: pageWidth });
+        doc.moveDown(0.3);
+        continue;
+      }
+      if (trimmed.startsWith("## ")) {
+        doc.moveDown(0.6);
+        doc.fontSize(13).font("Helvetica-Bold").text(trimmed.slice(3), { width: pageWidth });
+        doc.moveDown(0.3);
+        continue;
+      }
+      if (trimmed.startsWith("# ")) {
+        doc.moveDown(0.6);
+        doc.fontSize(14).font("Helvetica-Bold").text(trimmed.slice(2), { width: pageWidth });
+        doc.moveDown(0.4);
+        continue;
+      }
+
+      // Table separator rows — skip
+      if (/^\|[-\s|:]+\|$/.test(trimmed)) continue;
+
+      // Table rows
+      if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+        const cells = trimmed.split("|").slice(1, -1).map((c) => stripMarkdown(c.trim()));
+        const isHeader = cells.some((c) => c.startsWith("**"));
+        const cleanCells = cells.map((c) => c.replace(/\*\*/g, ""));
+
+        doc.fontSize(8).font(isHeader ? "Helvetica-Bold" : "Helvetica");
+        const colWidth = pageWidth / cleanCells.length;
+        const startX = 50;
+        const startY = doc.y;
+
+        for (let i = 0; i < cleanCells.length; i++) {
+          doc.text(cleanCells[i]!, startX + i * colWidth, startY, {
+            width: colWidth - 4,
+            height: 40,
+            ellipsis: true,
+          });
+        }
+
+        // Move below the tallest cell
+        doc.x = 50;
+        doc.y = startY + 14;
+        // Light line under header
+        if (isHeader) {
+          doc.moveTo(50, doc.y).lineTo(50 + pageWidth, doc.y).lineWidth(0.5).stroke();
+          doc.moveDown(0.2);
+        }
+        continue;
+      }
+
+      // Numbered list items
+      if (/^\d+\.\s/.test(trimmed)) {
+        doc.fontSize(10).font("Helvetica").text(stripMarkdown(trimmed), { width: pageWidth, indent: 15 });
+        doc.moveDown(0.2);
+        continue;
+      }
+
+      // Bullet points
+      if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+        doc.fontSize(10).font("Helvetica").text("  \u2022 " + stripMarkdown(trimmed.slice(2)), { width: pageWidth });
+        doc.moveDown(0.1);
+        continue;
+      }
+
+      // Empty line
+      if (!trimmed) {
+        doc.moveDown(0.4);
+        continue;
+      }
+
+      // Regular paragraph
+      doc.fontSize(10).font("Helvetica").text(stripMarkdown(trimmed), { width: pageWidth });
+      doc.moveDown(0.15);
     }
-    if (remaining) wrapped.push(remaining);
-    return wrapped;
+
+    // Footer
+    doc.moveDown(1);
+    doc.moveTo(50, doc.y).lineTo(50 + pageWidth, doc.y).lineWidth(0.5).stroke();
+    doc.moveDown(0.3);
+    doc.fontSize(8).font("Helvetica-Oblique").fillColor("#666666")
+      .text("Generated by coursefile.ai — MQA COPPA Table 4 Compliance System", { align: "center" });
+
+    doc.end();
   });
+}
 
-  // Build minimal PDF (PDF 1.4, Courier text on A4 pages).
-  const fontSize = 10;
-  const lineHeight = 14;
-  const margin = 50;
-  const pageHeight = 842;
-  const pageWidth = 595;
-  const linesPerPage = Math.floor((pageHeight - 2 * margin) / lineHeight);
-
-  const pages: string[][] = [];
-  for (let i = 0; i < lines.length; i += linesPerPage) {
-    pages.push(lines.slice(i, i + linesPerPage));
-  }
-
-  // Pre-compute page object IDs: each page needs a content obj + page obj.
-  // IDs: 1=Catalog, 2=Pages, 3=Font, then 4,5 for page 1, 6,7 for page 2, etc.
-  const pageObjIds = pages.map((_, i) => 4 + i * 2 + 1);
-
-  const xref: number[] = [];
-  let pdf = "%PDF-1.4\n";
-  const addObj = (s: string) => { xref.push(pdf.length); pdf += s; };
-
-  addObj("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-  addObj(`2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>\nendobj\n`);
-  addObj("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n");
-
-  for (let p = 0; p < pages.length; p++) {
-    const contentId = 4 + p * 2;
-    const pageId = 4 + p * 2 + 1;
-    const escaped = pages[p]!.map((l) =>
-      l.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)")
-    );
-    const textOps = escaped
-      .map((l, i) => `1 0 0 1 ${margin} ${pageHeight - margin - i * lineHeight} Tm (${l}) Tj`)
-      .join("\n");
-    const stream = `BT\n/F1 ${fontSize} Tf\n${textOps}\nET`;
-    addObj(`${contentId} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`);
-    addObj(`${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R >> >> >>\nendobj\n`);
-  }
-
-  const xrefOffset = pdf.length;
-  pdf += `xref\n0 ${xref.length + 1}\n0000000000 65535 f \n`;
-  for (const offset of xref) {
-    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  }
-  pdf += `trailer\n<< /Size ${xref.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
-
-  return Buffer.from(pdf).toString("base64");
+/** Strip markdown bold/italic markers from text. */
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/\*\*\*(.*?)\*\*\*/g, "$1")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/`(.*?)`/g, "$1")
+    .replace(/_(.*?)_/g, "$1");
 }
 
 // ---------------------------------------------------------------------------
