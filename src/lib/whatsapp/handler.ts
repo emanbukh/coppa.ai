@@ -150,7 +150,8 @@ export async function handleWhatsAppMessage(
 
   // 7. DOCUMENT UPLOAD → auto-generate ALL outputs simultaneously.
   if (documentText && input.document) {
-    await sendText(config, phone, "📄 Document received. Generating all coursefile outputs...\n\nThis may take a few minutes. I will send you download links for each document.");
+   try {
+    await sendText(config, phone, "Document received. Generating all coursefile outputs. This may take a few minutes.");
 
     const docContent = documentText.slice(0, 25000);
     const appUrl = input.appUrl;
@@ -278,6 +279,14 @@ export async function handleWhatsAppMessage(
 
     log.info("whatsapp.full_generation_complete", { phone: phone.slice(-4), outputs: links.length });
     return;
+   } catch (err) {
+    log.error("whatsapp.document_generation_crashed", { err });
+    try {
+      const errMsg = err instanceof Error ? err.message : String(err);
+      await sendText(config, phone, `Generation error: ${errMsg.slice(0, 200)}\n\nPlease try again or contact admin.`);
+    } catch { /* ignore send failure */ }
+    return;
+   }
   }
 
   // 8. Normal text conversation — single agent routing.
