@@ -42,6 +42,7 @@
     "docxtemplater": "^3.71.1",
     "exceljs": "^4.4.0",
     "ioredis": "^6.1.0",
+    "libreoffice-convert": "^1.9.1",
     "lucide-react": "^1.84.0",
     "mammoth": "1.13.0",
     "motion": "^14.14.0",

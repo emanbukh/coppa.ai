@@ -75,6 +75,22 @@ export async function generateDocxFromTemplate(
 }
 
 /**
+ * Convert a DOCX buffer to PDF using LibreOffice.
+ * Returns the PDF buffer, or null if LibreOffice is not available.
+ */
+export async function convertDocxToPdf(docxBuffer: Buffer): Promise<Buffer | null> {
+  try {
+    const { convert } = await import("libreoffice-convert");
+    const { promisify } = await import("node:util");
+    const convertAsync = promisify(convert);
+    const pdf = await convertAsync(docxBuffer, ".pdf", undefined);
+    return Buffer.from(pdf);
+  } catch {
+    return null; // LibreOffice not available
+  }
+}
+
+/**
  * Build the JSON prompt instruction for each document type.
  * This tells the LLM to output structured JSON instead of free text.
  */

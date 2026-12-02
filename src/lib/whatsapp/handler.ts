@@ -8,7 +8,7 @@ import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { randomUUID } from "node:crypto";
 import { downloadMedia, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
-import { generateDocxFromTemplate, getJsonPromptForDocType, parseLlmJson } from "./docx-generator";
+import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, parseLlmJson } from "./docx-generator";
 import { log } from "@/lib/log";
 
 const HISTORY_LIMIT = 30;
@@ -164,15 +164,18 @@ export async function handleWhatsAppMessage(
             links.push(`${task.label}: (template error)`); continue;
           }
 
-          // Store file.
+          // Convert DOCX to PDF, fallback to DOCX if LibreOffice unavailable.
+          const pdfBuffer = await convertDocxToPdf(docxBuffer);
           const fileId = randomUUID().replace(/-/g, "").slice(0, 16);
           const safeLabel = task.label.replace(/[^a-zA-Z0-9 ]/g, "").replace(/\s+/g, "_");
-          const fileName = `${safeLabel}_${date}.docx`;
+          const isPdf = pdfBuffer !== null;
+          const fileName = `${safeLabel}_${date}.${isPdf ? "pdf" : "docx"}`;
+          const fileData = isPdf ? pdfBuffer : docxBuffer;
+          const contentType = isPdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
           const { error: insertErr } = await supabase.from("generated_files" as never).insert({
             id: fileId, institution_id: institutionId, file_name: fileName,
-            content_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            data: docxBuffer.toString("base64"),
+            content_type: contentType, data: fileData.toString("base64"),
           } as never);
 
           if (insertErr) {

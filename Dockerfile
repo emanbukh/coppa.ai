@@ -23,6 +23,8 @@ RUN pnpm build
 FROM node:${NODE_VERSION}-alpine AS web
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# LibreOffice for DOCX→PDF conversion
+RUN apk add --no-cache libreoffice font-noto font-noto-cjk
 RUN addgroup -S coursefile && adduser -S coursefile -G coursefile
 COPY --from=build --chown=coursefile:coursefile /app/.next/standalone ./
 COPY --from=build --chown=coursefile:coursefile /app/.next/static ./.next/static

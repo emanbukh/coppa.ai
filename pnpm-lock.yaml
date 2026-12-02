@@ -236,6 +236,9 @@ importers:
       ioredis:
         specifier: ^6.1.0
         version: 6.1.0(supports-color@7.2.0)
+      libreoffice-convert:
+        specifier: ^1.9.1
+        version: 1.9.1
       lucide-react:
         specifier: ^1.84.0
         version: 1.84.0(@types/react@19.3.3)(react@19.3.0)
@@ -3076,6 +3079,10 @@ packages:
   levn@0.4.1:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
+
+  libreoffice-convert@1.9.1:
+    resolution: {integrity: sha512-apuRtAxR15MELW0MjKrkl/oV0obMupVbTKtkVarlN3ylLvlb5mHEqmdfeMyWnOU/5BY2E5Wknw6dVQDoKoHxbw==}
+    engines: {node: '>=14.14'}
 
   lie@3.3.0:
     resolution: {integrity: sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ==}
@@ -7380,6 +7387,11 @@ snapshots:
     dependencies:
       prelude-ls: 1.2.1
       type-check: 0.4.0
+
+  libreoffice-convert@1.9.1:
+    dependencies:
+      async: 3.2.6
+      tmp: 0.2.7
 
   lie@3.3.0:
     dependencies:
