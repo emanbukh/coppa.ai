@@ -160,38 +160,38 @@ export async function handleWhatsAppMessage(
     const agentTasks: { agentId: AgentId; label: string; prompt: string }[] = [
       {
         agentId: "jebat",
-        label: "Table 4 Review",
-        prompt: `Review and improve this Table 4 document. Check compliance against MQA COPPA standards. Provide the improved version with all 13 sections properly filled.\n\nDOCUMENT:\n${docContent}`,
+        label: "1. Table 4 Review & Improvement",
+        prompt: `Review and improve this Table 4 document. Check compliance against MQA COPPA standards. Provide the improved version with all 13 sections properly filled. Follow IUC standards strictly.\n\nDOCUMENT:\n${docContent}`,
       },
       {
         agentId: "kasturi",
-        label: "Lesson Plan & Course Outline",
-        prompt: `Based on this Table 4 document, generate a complete week-by-week lesson plan and course outline. Map each week to CLOs, topics, teaching methods, and assessments.\n\nDOCUMENT:\n${docContent}`,
+        label: "2. Course Outline & Lesson Plan",
+        prompt: `Based on this Table 4 document, generate a complete Course Outline, Lesson Plan and Assessment Brief following the IUC standard format EXACTLY. Include: Course Information, Synopsis, CLO Mapping, 14-week Lesson Plan, Assessment Summary, and Assessment Briefs with rubrics.\n\nDOCUMENT:\n${docContent}`,
       },
       {
         agentId: "kasturi",
-        label: "Teaching Notes",
-        prompt: `Based on this Table 4 document, generate structured teaching notes for each topic. Include learning objectives, key concepts, activities, discussion questions, and references for each topic.\n\nDOCUMENT:\n${docContent}`,
+        label: "3. Teaching Notes",
+        prompt: `Based on this Table 4 document, generate structured teaching notes for each of the 14 weeks. For each week include: topic title, learning objectives, key concepts and theories, teaching activities, discussion questions, and references.\n\nDOCUMENT:\n${docContent}`,
       },
       {
         agentId: "lekir",
-        label: "JSU & CLO-PLO Analysis",
-        prompt: `Based on this Table 4 document, generate:\n1. JSU (Jadual Spesifikasi Ujian) - test specification table\n2. CLO-PLO mapping analysis with gap identification\n3. Taxonomy level assessment\n\nDOCUMENT:\n${docContent}`,
+        label: "4. JSU & CLO-PLO Analysis",
+        prompt: `Based on this Table 4 document, generate a complete JSU and CLO-PLO Analysis following the IUC standard format. Include: Executive Summary with key metrics, CLO-PLO Mapping table, Assessment Framework and Mark Allocation, CLO-PLO Coverage Analysis, Detailed Assessment-to-CLO Mapping (A1, A2, A2P, A3), and Conclusion.\n\nDOCUMENT:\n${docContent}`,
       },
       {
         agentId: "bendahara",
-        label: "Course Assessment Plan",
-        prompt: `Based on this Table 4 document, generate a complete Course Assessment Plan (CAP) with aligned assessments, weightage breakdown, rubric criteria, and CQI alignment.\n\nDOCUMENT:\n${docContent}`,
+        label: "5. Course Assessment Plan (CAP)",
+        prompt: `Based on this Table 4 document, generate a complete Course Assessment Plan following the IUC CAP standard format. Include all 11 chapters: Assessment Governance, Course Information, Constructive Alignment, Assessment Blueprint, Analytic Rubrics for each assessment, Blueprint by CLO, PLO Measurement, Marker Calibration, Internal Moderation, External Moderation, Sample Student Evidence.\n\nDOCUMENT:\n${docContent}`,
       },
       {
         agentId: "lekiu",
-        label: "Teaching Activities & SLT",
-        prompt: `Based on this Table 4 document, generate a detailed plan of teaching and learning activities with SLT breakdown by delivery mode (F2F Physical, F2F Online, NF2F Independent) for each topic.\n\nDOCUMENT:\n${docContent}`,
+        label: "6. Teaching Activities Proposal",
+        prompt: `Based on this Table 4 document, generate a Proposal for Teaching and Learning Activities following the IUC standard format. Include: Proposal Overview with summary, Rationale and Course Context with CLO-Activity table, Current Lesson Plan Review gap analysis, Proposed Activity Design (4-column matrix), and Proposed Weekly Activities for all 14 weeks with specific named activities, expected evidence, and suggested tools.\n\nDOCUMENT:\n${docContent}`,
       },
       {
         agentId: "tuah",
-        label: "CQI Report",
-        prompt: `Based on this Table 4 document, generate a CQI (Continuous Quality Improvement) report. Include compliance audit findings, gap analysis, action plans, and improvement tracking using PDCA cycle.\n\nDOCUMENT:\n${docContent}`,
+        label: "7. CQI Report",
+        prompt: `Based on this Table 4 document, generate a Continuous Quality Improvement Report following the IUC CQI standard format. Include: Executive Summary with key metrics (class mean, pass rate, CLOs attained), CLO-PLO Mapping with coverage analysis, Student Performance Summary, CLO Attainment Results with 65% benchmark, Rubric-Level Findings per assessment, and CQI Action Plan using PDCA cycle.\n\nDOCUMENT:\n${docContent}`,
       },
     ];
 
@@ -205,6 +205,15 @@ export async function handleWhatsAppMessage(
     }
 
     const links: string[] = [];
+    const pdfFormatInstruction = `\n\nIMPORTANT OUTPUT FORMAT: This output will be converted to a professional PDF document. Use proper formatting:
+- Use ## for chapter/section headings (e.g. ## 1. Executive Summary)
+- Use ### for subsections
+- Use markdown tables with | pipes | for all data tables
+- Use numbered lists (1. 2. 3.) for sequential items
+- Use - dashes for bullet points
+- Structure content with clear sections, not just paragraphs
+- Include IUC header: "INNOVATIVE UNIVERSITY COLLEGE" and "MASTER OF BUSINESS ADMINISTRATION (MBA)"
+- Follow the exact document structure from your instructions`;
 
     // Process each agent sequentially.
     for (const task of agentTasks) {
@@ -212,16 +221,17 @@ export async function handleWhatsAppMessage(
         await sendText(config, phone, `Generating: ${task.label}...`);
         log.info("whatsapp.agent_start", { agent: task.agentId, label: task.label });
 
+        // For PDF generation, override the "no markdown" rule — we WANT structured output.
         const sys = buildSystemPrompt(task.agentId, {
           rulesetSummary: summariseRuleset(active.ruleset),
-          institutionContext,
+          institutionContext: institutionContext + "\nThis output is for a PDF document. Use markdown headings (##, ###), tables, and structured formatting.",
           delegatedBy: "jarvis",
         });
 
         let result = "";
         for await (const event of provider.streamChat({
           system: sys,
-          messages: [{ role: "user", content: task.prompt }],
+          messages: [{ role: "user", content: task.prompt + pdfFormatInstruction }],
         })) {
           if (event.type === "text") result += event.text;
         }
