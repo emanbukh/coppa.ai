@@ -44,18 +44,51 @@ export function parseRuleset(input: unknown): Ruleset {
 /** Human-readable summary injected into agent prompts. */
 export function summariseRuleset(ruleset: Ruleset): string {
   const r = ruleset.rules;
+  // The rules object may contain extra programme data beyond the typed schema.
+  const extra = r as Record<string, unknown>;
   const lines = [
     `Ruleset ${ruleset.key}@${ruleset.version} (status: ${ruleset.status})`,
     `Source: ${ruleset.sourceReference}`,
-    `Notional learning hours per credit: ${r.notionalHoursPerCredit ?? "[TO VERIFY — not set]"}`,
+    extra.programme ? `Programme: ${extra.programme}` : null,
+    extra.institution ? `Institution: ${extra.institution}` : null,
+    extra.mqfLevel ? `MQF Level: ${extra.mqfLevel}` : null,
+    `Notional learning hours per credit: ${r.notionalHoursPerCredit ?? "[TO VERIFY]"}`,
     `Assessment weights must total: ${r.assessmentTotalPercent}%`,
     `Taxonomy levels: ${r.taxonomyLevels.join(", ")}`,
     `Every PLO must be covered by a CLO: ${r.requireFullPloCoverage ? "yes" : "no"}`,
-    `CLO attainment threshold (student score): ${r.cloAttainmentThresholdPercent ?? "[TO VERIFY — not set]"}${r.cloAttainmentThresholdPercent != null ? "%" : ""}`,
-    `CLO attainment target (share of students): ${r.cloTargetPercent ?? "[TO VERIFY — not set]"}${r.cloTargetPercent != null ? "%" : ""}`,
-  ];
+    `CLO attainment threshold: ${r.cloAttainmentThresholdPercent ?? "[TO VERIFY]"}${r.cloAttainmentThresholdPercent != null ? "%" : ""}`,
+    `CLO attainment target: ${r.cloTargetPercent ?? "[TO VERIFY]"}${r.cloTargetPercent != null ? "%" : ""}`,
+  ].filter(Boolean) as string[];
+
+  // Append PLO definitions if present in the ruleset.
+  const plos = extra.plos as Array<{ id: string; description: string; evidence: string; mqfCluster: string; domain: string }> | undefined;
+  if (plos?.length) {
+    lines.push("", "PROGRAMME LEARNING OUTCOMES (PLOs):");
+    for (const p of plos) {
+      lines.push(`${p.id} [${p.domain} / ${p.mqfCluster}]: ${p.description} | Evidence: ${p.evidence}`);
+    }
+  }
+
+  // Append PEO definitions if present.
+  const peos = extra.peos as Array<{ id: string; description: string; plos: string[] }> | undefined;
+  if (peos?.length) {
+    lines.push("", "PROGRAMME EDUCATIONAL OBJECTIVES (PEOs):");
+    for (const p of peos) {
+      lines.push(`${p.id}: ${p.description} -> ${p.plos.join(", ")}`);
+    }
+  }
+
+  // KPI targets.
+  const kpi = extra.kpiTargets as Record<string, number> | undefined;
+  if (kpi) {
+    lines.push("", "KPI TARGETS:");
+    for (const [k, v] of Object.entries(kpi)) {
+      lines.push(`- ${k}: ${v}${typeof v === "number" && v <= 100 ? "%" : ""}`);
+    }
+  }
+
   if (ruleset.status !== "verified") {
-    lines.push("WARNING: this ruleset has NOT been verified by a QA officer. Present its values as provisional.");
+    lines.push("WARNING: this ruleset has NOT been verified by a QA officer.");
   }
   return lines.join("\n");
 }
