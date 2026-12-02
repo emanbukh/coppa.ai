@@ -62,6 +62,7 @@ export async function POST(request: Request) {
       pushName: message.pushName,
       messageId: message.messageId,
       institutionId: env.WHATSAPP_DEFAULT_INSTITUTION_ID,
+      document: message.document,
     });
   } catch (err) {
     log.error("whatsapp.handle_failed", { err, phone: message.phone.slice(-4) });

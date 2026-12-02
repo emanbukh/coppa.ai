@@ -36,6 +36,13 @@ export function verifyWebhookSignature(payload: string, signature: string, secre
 // Inbound message parsing
 // ---------------------------------------------------------------------------
 
+export interface DocumentInfo {
+  /** Media URL to download from Evolution API. */
+  url: string;
+  mimetype: string;
+  fileName: string | null;
+}
+
 export interface InboundMessage {
   event: string;
   instance: string;
@@ -44,6 +51,8 @@ export interface InboundMessage {
   pushName: string | null;
   messageId: string;
   timestamp: number;
+  /** Attached document, if any. */
+  document: DocumentInfo | null;
 }
 
 /**
@@ -77,17 +86,77 @@ export function parseWebhookPayload(body: unknown): InboundMessage | null {
     (message.conversation as string) ??
     (message.extendedTextMessage as Record<string, unknown> | undefined)?.text ??
     null;
-  if (!text || typeof text !== "string" || !text.trim()) return null;
+
+  // Extract document info if present.
+  const docMsg = (message.documentMessage ?? message.documentWithCaptionMessage) as Record<string, unknown> | undefined;
+  let document: DocumentInfo | null = null;
+  if (docMsg) {
+    // documentWithCaptionMessage wraps the actual document message
+    const inner = (docMsg.message as Record<string, unknown> | undefined)?.documentMessage as Record<string, unknown> | undefined;
+    const doc = inner ?? docMsg;
+    const mimetype = (doc.mimetype as string) ?? "";
+    const url = (doc.url as string) ?? (doc.directPath as string) ?? "";
+    const fileName = (doc.fileName as string) ?? null;
+    if (url && SUPPORTED_DOC_MIMES.has(mimetype)) {
+      document = { url, mimetype, fileName };
+    }
+  }
+
+  // Caption text from document messages.
+  const caption = docMsg
+    ? ((docMsg.message as Record<string, unknown> | undefined)?.documentMessage as Record<string, unknown> | undefined)?.caption ??
+      (docMsg as Record<string, unknown>).caption ??
+      null
+    : null;
+
+  const finalText = (typeof text === "string" && text.trim()) ? text.trim()
+    : (typeof caption === "string" && caption.trim()) ? caption.trim()
+    : document ? `[Uploaded document: ${document.fileName ?? "file"}]`
+    : null;
+
+  if (!finalText) return null;
 
   return {
     event: payload.event as string,
     instance: (payload.instance as string) ?? "",
     phone,
-    text: text.trim(),
+    text: finalText,
     pushName: typeof data.pushName === "string" ? data.pushName : null,
     messageId: (key.id as string) ?? "",
     timestamp: typeof data.messageTimestamp === "number" ? data.messageTimestamp : Math.floor(Date.now() / 1000),
+    document,
   };
+}
+
+const SUPPORTED_DOC_MIMES = new Set([
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/msword",
+]);
+
+// ---------------------------------------------------------------------------
+// Download document from Evolution API
+// ---------------------------------------------------------------------------
+
+export async function downloadMedia(config: EvolutionConfig, messageId: string): Promise<{ data: Uint8Array; mimetype: string } | null> {
+  const url = `${config.apiUrl}/chat/getBase64FromMediaMessage/${config.instance}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: config.apiKey },
+    body: JSON.stringify({ message: { key: { id: messageId } } }),
+  });
+
+  if (!res.ok) {
+    log.error("evolution.download_failed", { status: res.status });
+    return null;
+  }
+
+  const json = await res.json() as Record<string, unknown>;
+  const base64 = (json.base64 as string) ?? "";
+  const mimetype = (json.mimetype as string) ?? "";
+  if (!base64) return null;
+
+  return { data: Uint8Array.from(Buffer.from(base64, "base64")), mimetype };
 }
 
 // ---------------------------------------------------------------------------

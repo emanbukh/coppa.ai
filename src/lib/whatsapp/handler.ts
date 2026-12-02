@@ -6,10 +6,11 @@ import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
-import { sendText, type EvolutionConfig } from "./evolution";
+import { downloadMedia, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
 import { log } from "@/lib/log";
 
 const HISTORY_LIMIT = 30;
+const MAX_DOC_BYTES = 10 * 1024 * 1024; // 10 MB
 
 interface HandleMessageInput {
   phone: string;
@@ -17,6 +18,7 @@ interface HandleMessageInput {
   pushName: string | null;
   messageId: string;
   institutionId: string;
+  document?: DocumentInfo | null;
 }
 
 /**
@@ -82,16 +84,58 @@ export async function handleWhatsAppMessage(
     conversationId = data.id;
   }
 
-  // 4. Store the user message.
+  // 4. Extract document text if a file was attached.
+  let documentText: string | null = null;
+  if (input.document) {
+    try {
+      await sendText(config, phone, "📄 Received your document. Analyzing...");
+      const media = await downloadMedia(config, input.messageId);
+      if (media && media.data.byteLength <= MAX_DOC_BYTES) {
+        const mime = media.mimetype;
+        if (mime === "application/pdf") {
+          const { extractText: extractPdf, getDocumentProxy } = await import("unpdf");
+          const pdf = await getDocumentProxy(new Uint8Array(media.data));
+          const { text: pages } = await extractPdf(pdf, { mergePages: false });
+          documentText = (Array.isArray(pages) ? pages : [pages]).join("\n\n");
+        } else if (
+          mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+          mime === "application/msword"
+        ) {
+          const mammoth = await import("mammoth");
+          const result = await mammoth.extractRawText({ buffer: Buffer.from(media.data) });
+          documentText = result.value;
+        }
+      } else if (media && media.data.byteLength > MAX_DOC_BYTES) {
+        await sendText(config, phone, "The file is too large (max 10 MB). Please send a smaller file.");
+        return;
+      }
+    } catch (err) {
+      log.error("whatsapp.document_extract_failed", { err, phone: phone.slice(-4) });
+      await sendText(config, phone, "I couldn't read the document. Please make sure it's a valid PDF or DOCX file.");
+      return;
+    }
+  }
+
+  // Build the full message: user text + extracted document content.
+  const fullMessage = documentText
+    ? `${text}\n\n--- UPLOADED DOCUMENT CONTENT ---\n${documentText.slice(0, 30000)}`
+    : text;
+
+  // 5. Store the user message.
   await supabase.from("whatsapp_messages").insert({
     conversation_id: conversationId,
     institution_id: institutionId,
     role: "user",
-    content: text,
-    metadata: { phone: phone.slice(-4), messageId: input.messageId },
+    content: fullMessage,
+    metadata: {
+      phone: phone.slice(-4),
+      messageId: input.messageId,
+      hasDocument: !!input.document,
+      documentName: input.document?.fileName ?? null,
+    },
   });
 
-  // 5. Load conversation history.
+  // 6. Load conversation history.
   const { data: history } = await supabase
     .from("whatsapp_messages")
     .select("role, content")
@@ -104,10 +148,10 @@ export async function handleWhatsAppMessage(
     .reverse()
     .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
   while (turns.length > 0 && turns[0]!.role !== "user") turns.shift();
-  // The latest user message is already in history since we inserted it above.
 
-  // 6. Route through JARVIS.
-  const routing = routeRequest(text);
+  // 7. Route through JARVIS (use document content for better routing).
+  const routingText = documentText ? `${text} table 4 course information` : text;
+  const routing = routeRequest(routingText);
   const effectiveAgent = routing.agentId;
 
   // 7. Build system prompt with context.
