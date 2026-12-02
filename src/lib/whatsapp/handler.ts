@@ -205,15 +205,20 @@ export async function handleWhatsAppMessage(
     }
 
     const links: string[] = [];
-    const pdfFormatInstruction = `\n\nIMPORTANT OUTPUT FORMAT: This output will be converted to a professional PDF document. Use proper formatting:
-- Use ## for chapter/section headings (e.g. ## 1. Executive Summary)
-- Use ### for subsections
-- Use markdown tables with | pipes | for all data tables
-- Use numbered lists (1. 2. 3.) for sequential items
-- Use - dashes for bullet points
-- Structure content with clear sections, not just paragraphs
-- Include IUC header: "INNOVATIVE UNIVERSITY COLLEGE" and "MASTER OF BUSINESS ADMINISTRATION (MBA)"
-- Follow the exact document structure from your instructions`;
+    const pdfFormatInstruction = `\n\nCRITICAL OUTPUT FORMAT RULES (override all other style rules):
+This output will be rendered as a professional PDF. You MUST use markdown:
+
+1. EVERY section heading MUST start with ## (e.g. ## 1. Course Information)
+2. EVERY subsection MUST start with ### (e.g. ### 1.1 Course Synopsis)
+3. ALL tabular data MUST use markdown pipe tables:
+   | Column 1 | Column 2 | Column 3 |
+   |----------|----------|----------|
+   | data     | data     | data     |
+4. Use - for bullet points, 1. 2. 3. for numbered lists
+5. Do NOT write plain text section labels like "SECTION 01:" — use ## SECTION 01: instead
+6. Do NOT skip the ## for any heading
+7. Tables MUST have header row, separator row, and data rows with | at start and end of each row`;
+
 
     // Process each agent sequentially.
     for (const task of agentTasks) {
@@ -478,6 +483,34 @@ async function generateReplyPdf(content: string, documentName: string, agentId: 
         doc.fontSize(16).font("Helvetica-Bold").fillColor(IUC_NAVY).text(stripMarkdown(trimmed.slice(2)), { width: pw });
         doc.fillColor("#000000");
         doc.moveDown(0.4);
+        continue;
+      }
+
+      // Fallback: detect plain text section headers (SECTION XX, CHAPTER XX, all-caps with colon)
+      if (/^(SECTION|CHAPTER|PART)\s+\d/i.test(trimmed) || (/^[A-Z][A-Z\s&,/()]{5,}:?\s*$/.test(trimmed) && trimmed.length < 80)) {
+        doc.moveDown(0.5);
+        const headingY = doc.y;
+        doc.save();
+        doc.rect(mx, headingY, pw, 24).fill(IUC_NAVY);
+        doc.restore();
+        doc.fontSize(11).font("Helvetica-Bold").fillColor("#FFFFFF");
+        doc.text(trimmed.replace(/:$/, ""), mx + 10, headingY + 6, { width: pw - 20 });
+        doc.fillColor("#000000");
+        doc.x = mx;
+        doc.y = headingY + 28;
+        doc.moveDown(0.2);
+        continue;
+      }
+
+      // Fallback: detect subsection-like labels (e.g. "Gap Analysis:", "Design Priorities:")
+      if (/^[A-Z][A-Za-z\s-]+:\s*$/.test(trimmed) && trimmed.length < 50) {
+        doc.moveDown(0.3);
+        doc.fontSize(10).font("Helvetica-Bold").fillColor(IUC_TEAL).text(trimmed.replace(/:$/, ""), { width: pw });
+        doc.save();
+        doc.moveTo(mx, doc.y + 1).lineTo(mx + pw, doc.y + 1).lineWidth(0.3).strokeColor(IUC_TEAL).stroke();
+        doc.restore();
+        doc.fillColor("#000000");
+        doc.moveDown(0.2);
         continue;
       }
 
