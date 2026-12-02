@@ -1,10 +1,13 @@
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
 import { serverEnv } from "@/lib/env";
 import { jsonError } from "@/lib/http/errors";
 import { log } from "@/lib/log";
-import { enqueueWhatsApp } from "@/lib/queue/queues";
-import { parseWebhookPayload, verifyWebhookSignature } from "@/lib/whatsapp/evolution";
+import { getEvolutionConfig, parseWebhookPayload, verifyWebhookSignature } from "@/lib/whatsapp/evolution";
+import { handleWhatsAppMessage } from "@/lib/whatsapp/handler";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const env = serverEnv();
@@ -37,12 +40,23 @@ export async function POST(request: Request) {
 
   const message = parseWebhookPayload(body);
   if (!message) {
-    // Not an actionable event (status update, echo, media-only, etc.) — acknowledge silently.
     return new Response(null, { status: 200 });
   }
 
+  const config = getEvolutionConfig();
+  if (!config) {
+    return jsonError(503, "evolution_not_configured", "Evolution API not configured.");
+  }
+
+  // Process inline (no worker needed). Service-role client bypasses RLS.
+  const supabase = createClient<Database>(
+    env.NEXT_PUBLIC_SUPABASE_URL,
+    env.SUPABASE_SECRET_KEY ?? env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    { auth: { persistSession: false } },
+  );
+
   try {
-    await enqueueWhatsApp({
+    await handleWhatsAppMessage(supabase, config, {
       phone: message.phone,
       text: message.text,
       pushName: message.pushName,
@@ -50,8 +64,8 @@ export async function POST(request: Request) {
       institutionId: env.WHATSAPP_DEFAULT_INSTITUTION_ID,
     });
   } catch (err) {
-    log.error("whatsapp.enqueue_failed", { err, phone: message.phone.slice(-4) });
-    return jsonError(500, "enqueue_failed", "Failed to process message.");
+    log.error("whatsapp.handle_failed", { err, phone: message.phone.slice(-4) });
+    // Still return 200 so Evolution API doesn't retry endlessly.
   }
 
   return new Response(null, { status: 200 });
