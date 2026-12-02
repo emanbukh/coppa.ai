@@ -27,6 +27,8 @@ RUN addgroup -S coursefile && adduser -S coursefile -G coursefile
 COPY --from=build --chown=coursefile:coursefile /app/.next/standalone ./
 COPY --from=build --chown=coursefile:coursefile /app/.next/static ./.next/static
 COPY --from=build --chown=coursefile:coursefile /app/public ./public
+# DOCX templates for document generation (not bundled by Next.js standalone)
+COPY --from=build --chown=coursefile:coursefile /app/src/lib/whatsapp/templates ./src/lib/whatsapp/templates
 USER coursefile
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1

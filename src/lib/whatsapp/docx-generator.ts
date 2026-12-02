@@ -10,7 +10,6 @@
  * Each document type has its own DOCX template with {placeholders}.
  */
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 
 interface CourseData {
   courseCode: string;
@@ -67,7 +66,7 @@ export async function generateDocxFromTemplate(
   const doc = new Docxtemplater(zip, {
     paragraphLoop: true,
     linebreaks: true,
-    delimiters: { start: "{{", end: "}}" },
+    delimiters: { start: "{", end: "}" },
   });
 
   doc.render(data);
@@ -83,6 +82,49 @@ export function getJsonPromptForDocType(docType: string, courseData?: Partial<Co
   const base = courseData ? `\nKnown course data: ${JSON.stringify(courseData)}` : "";
 
   switch (docType) {
+    case "table4":
+      return `You MUST respond with ONLY a valid JSON object. The JSON must have this exact structure with ALL fields filled from the uploaded document:
+{
+  "courseName": "string", "courseCode": "string", "classification": "Major (core) or Compulsory etc",
+  "synopsis": "paragraph string",
+  "staff1": "name", "staff2": "name or empty", "staff3": "name or empty",
+  "semester": "1 or 2 or 3", "yearOffered": "1-8",
+  "creditValue": "number as string", "prerequisite": "string or None",
+  "clo1_id": "CLO1", "clo1_statement": "full statement with (TaxonomyCode, PLO#)", "clo1_plo": "PLO1", "clo1_teaching": "Lecture, Tutorial", "clo1_assessment": "Assignment, Final Assessment",
+  "clo2_id": "CLO2", "clo2_statement": "...", "clo2_plo": "PLO#", "clo2_teaching": "...", "clo2_assessment": "...",
+  "clo3_id": "CLO3", "clo3_statement": "...", "clo3_plo": "PLO#", "clo3_teaching": "...", "clo3_assessment": "...",
+  "clo4_id": "CLO4", "clo4_statement": "...", "clo4_plo": "PLO#", "clo4_teaching": "...", "clo4_assessment": "...",
+  "cloPloMatrix": "Text description of CLO-PLO mapping matrix",
+  "skill1": "Leadership, Autonomy and Responsibility", "skill2": "Cognitive skills", "skill3": "Interpersonal skills",
+  "sltDistribution": "Text summary of SLT distribution",
+  "specialRequirements": "string or None", "references": "string", "additionalInfo": "string or None",
+  "findings": "Compliance findings summary"
+}
+Extract ALL data from the uploaded Table 4 document. Improve any weak CLOs with measurable verbs.${base}`;
+
+    case "teaching_notes":
+      return `You MUST respond with ONLY a valid JSON object. The JSON must have this exact structure for 14 weekly teaching notes:
+{
+  "courseCode": "string", "courseTitle": "string",
+  "week1_title": "Topic title", "week1_objectives": "bullet points of learning objectives",
+  "week1_concepts": "key concepts and theories", "week1_activities": "teaching activities description",
+  "week1_questions": "discussion questions", "week1_references": "references for this topic",
+  "week2_title": "...", "week2_objectives": "...", "week2_concepts": "...", "week2_activities": "...", "week2_questions": "...", "week2_references": "...",
+  "week3_title": "...", "week3_objectives": "...", "week3_concepts": "...", "week3_activities": "...", "week3_questions": "...", "week3_references": "...",
+  "week4_title": "...", "week4_objectives": "...", "week4_concepts": "...", "week4_activities": "...", "week4_questions": "...", "week4_references": "...",
+  "week5_title": "...", "week5_objectives": "...", "week5_concepts": "...", "week5_activities": "...", "week5_questions": "...", "week5_references": "...",
+  "week6_title": "...", "week6_objectives": "...", "week6_concepts": "...", "week6_activities": "...", "week6_questions": "...", "week6_references": "...",
+  "week7_title": "...", "week7_objectives": "...", "week7_concepts": "...", "week7_activities": "...", "week7_questions": "...", "week7_references": "...",
+  "week8_title": "...", "week8_objectives": "...", "week8_concepts": "...", "week8_activities": "...", "week8_questions": "...", "week8_references": "...",
+  "week9_title": "...", "week9_objectives": "...", "week9_concepts": "...", "week9_activities": "...", "week9_questions": "...", "week9_references": "...",
+  "week10_title": "...", "week10_objectives": "...", "week10_concepts": "...", "week10_activities": "...", "week10_questions": "...", "week10_references": "...",
+  "week11_title": "...", "week11_objectives": "...", "week11_concepts": "...", "week11_activities": "...", "week11_questions": "...", "week11_references": "...",
+  "week12_title": "...", "week12_objectives": "...", "week12_concepts": "...", "week12_activities": "...", "week12_questions": "...", "week12_references": "...",
+  "week13_title": "...", "week13_objectives": "...", "week13_concepts": "...", "week13_activities": "...", "week13_questions": "...", "week13_references": "...",
+  "week14_title": "...", "week14_objectives": "...", "week14_concepts": "...", "week14_activities": "...", "week14_questions": "...", "week14_references": "..."
+}
+Generate detailed teaching notes for all 14 weeks based on the Table 4 topics. Include real academic references.${base}`;
+
     case "lesson_plan":
       return `You MUST respond with ONLY a valid JSON object (no explanation, no markdown, no code blocks). The JSON must have this exact structure:
 {

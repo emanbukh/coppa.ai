@@ -6,7 +6,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
-  serverExternalPackages: ["bullmq", "ioredis", "exceljs", "unpdf", "mammoth", "pdfkit"],
+  serverExternalPackages: ["bullmq", "ioredis", "exceljs", "unpdf", "mammoth", "pdfkit", "docxtemplater", "pizzip"],
   experimental: {
     // Knowledge uploads are up to 10 MB plus multipart overhead; the proxy buffers request bodies.
     proxyClientMaxBodySize: "11mb",
