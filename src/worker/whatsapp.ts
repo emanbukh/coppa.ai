@@ -20,5 +20,6 @@ export async function processWhatsApp(supabase: SupabaseClient<Database>, raw: W
     pushName: data.pushName,
     messageId: data.messageId,
     institutionId: data.institutionId,
+    appUrl: process.env.NEXT_PUBLIC_APP_URL ?? "https://coursefile.azizanos.io",
   });
 }

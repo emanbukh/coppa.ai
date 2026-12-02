@@ -62,6 +62,7 @@ export async function POST(request: Request) {
       pushName: message.pushName,
       messageId: message.messageId,
       institutionId: env.WHATSAPP_DEFAULT_INSTITUTION_ID,
+      appUrl: env.NEXT_PUBLIC_APP_URL,
       document: message.document,
     });
   } catch (err) {

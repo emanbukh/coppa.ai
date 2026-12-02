@@ -9,7 +9,6 @@ import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/a
 import { randomUUID } from "node:crypto";
 import { downloadMedia, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
 import { log } from "@/lib/log";
-import { serverEnv } from "@/lib/env";
 
 const HISTORY_LIMIT = 30;
 const MAX_DOC_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -20,6 +19,7 @@ interface HandleMessageInput {
   pushName: string | null;
   messageId: string;
   institutionId: string;
+  appUrl: string;
   document?: DocumentInfo | null;
 }
 
@@ -153,7 +153,7 @@ export async function handleWhatsAppMessage(
     await sendText(config, phone, "📄 Document received. Generating all coursefile outputs...\n\nThis may take a few minutes. I will send you download links for each document.");
 
     const docContent = documentText.slice(0, 25000);
-    const appUrl = serverEnv().NEXT_PUBLIC_APP_URL;
+    const appUrl = input.appUrl;
     const date = new Date().toISOString().slice(0, 10);
 
     const agentTasks: { agentId: AgentId; label: string; prompt: string }[] = [
