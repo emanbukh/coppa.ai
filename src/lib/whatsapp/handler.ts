@@ -6,8 +6,10 @@ import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
-import { downloadMedia, sendDocument, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
+import { randomUUID } from "node:crypto";
+import { downloadMedia, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
 import { log } from "@/lib/log";
+import { serverEnv } from "@/lib/env";
 
 const HISTORY_LIMIT = 30;
 const MAX_DOC_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -211,24 +213,42 @@ export async function handleWhatsAppMessage(
     .eq("id", conversationId);
 
   // 10. Send reply back via WhatsApp.
-  // Detect PDF generation request: either from document analysis or [GENERATE_PDF] tag.
   const wantsPdf = reply.includes("[GENERATE_PDF]") || (input.document && reply.length > 500);
   const cleanReply = reply.replace(/\[GENERATE_PDF\]/g, "").trim();
 
   try {
     if (wantsPdf) {
-      const summary = cleanReply.length > 4000
-        ? cleanReply.slice(0, 3900) + "\n\n_[Full report attached as PDF]_"
-        : cleanReply;
-      await sendText(config, phone, summary);
-
+      // Generate PDF and host it, send link.
       try {
         const docName = input.document?.fileName ?? "coursefile";
         const pdfBase64 = await generateReplyPdf(cleanReply, docName, effectiveAgent);
-        const fileName = `Coursefile_Report_${new Date().toISOString().slice(0, 10)}.pdf`;
-        await sendDocument(config, phone, pdfBase64, fileName, "📋 coursefile.ai report");
+        const fileId = randomUUID().replace(/-/g, "").slice(0, 16);
+        const fileName = `Coursefile_${effectiveAgent.toUpperCase()}_${new Date().toISOString().slice(0, 10)}.pdf`;
+
+        // Store in DB for download.
+        await supabase.from("generated_files" as never).insert({
+          id: fileId,
+          institution_id: institutionId,
+          file_name: fileName,
+          content_type: "application/pdf",
+          data: pdfBase64,
+        } as never);
+
+        const appUrl = serverEnv().NEXT_PUBLIC_APP_URL;
+        const downloadUrl = `${appUrl}/api/files/${fileId}`;
+
+        // Send brief summary + download link.
+        const summary = cleanReply.length > 1500
+          ? cleanReply.slice(0, 1400) + "\n\n..."
+          : cleanReply;
+        await sendText(config, phone,
+          `${summary}\n\n` +
+          `📄 Download full report:\n${downloadUrl}`
+        );
       } catch (pdfErr) {
         log.error("whatsapp.pdf_generation_failed", { err: pdfErr });
+        // Fallback: send text only.
+        await sendText(config, phone, cleanReply);
       }
     } else {
       await sendText(config, phone, cleanReply);

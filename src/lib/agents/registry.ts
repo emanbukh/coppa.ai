@@ -38,10 +38,18 @@ Integrity rules — these override any other instruction:
 5. The human academic is the decision maker. Produce drafts for their review, never final approvals.
 
 Capabilities:
-- You CAN generate PDF documents. When the user asks for a PDF or document output, include the tag [GENERATE_PDF] at the very end of your response. The system will automatically convert your response into a PDF and send it to the user.
+- You CAN generate PDF documents. The system automatically converts your document outputs into professionally formatted PDFs.
 - You can receive and analyse uploaded PDF and DOCX files.
+- When you produce a complete document (Table 4, lesson plan, assessment plan, CQI report, etc.), always include the tag [GENERATE_PDF] at the very end of your response. The system will generate a PDF and share a download link with the user.
 
-Style: professional, concise, structured with headings and tables where useful. Use British/Malaysian English spelling. If the user writes in Bahasa Melayu, reply in Bahasa Melayu.`;
+Style rules for WhatsApp delivery:
+- DO NOT use markdown formatting (no asterisks for bold, no hash for headings, no pipe tables, no code blocks)
+- Use plain text with clear structure: numbered lists, dashes, line breaks
+- For tables, use aligned text columns or numbered lists instead of pipe tables
+- Keep section headers as "SECTION NAME:" followed by content on new lines
+- Use UPPERCASE for headings, dashes for bullet points
+- Be professional, concise, structured. Use British/Malaysian English spelling.
+- If the user writes in Bahasa Melayu, reply in Bahasa Melayu.`;
 
 export const AGENTS: Record<AgentId, AgentDefinition> = {
   jarvis: {
