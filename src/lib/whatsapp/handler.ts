@@ -369,55 +369,118 @@ export async function handleWhatsAppMessage(
 // PDF generation (pdfkit — proper fonts, markdown-aware)
 // ---------------------------------------------------------------------------
 
+// IUC brand colors
+const IUC_NAVY = "#1B2A4A";
+const IUC_TEAL = "#2E7D8C";
+const IUC_GOLD = "#C8A951";
+const IUC_LIGHT_BG = "#F4F6F9";
+const IUC_TABLE_HEADER = "#2E5984";
+
 async function generateReplyPdf(content: string, documentName: string, agentId: string): Promise<string> {
   const PDFDocument = (await import("pdfkit")).default;
 
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 50 });
+    const doc = new PDFDocument({ size: "A4", margins: { top: 60, bottom: 60, left: 55, right: 55 } });
     const chunks: Buffer[] = [];
     doc.on("data", (c: Buffer) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks).toString("base64")));
     doc.on("error", reject);
 
-    const pageWidth = doc.page.width - 100; // margins
+    const pw = doc.page.width - 110;
     const date = new Date().toISOString().slice(0, 10);
+    const mx = 55; // margin x
+    let pageNum = 0;
 
-    // Header
-    doc.fontSize(18).font("Helvetica-Bold").text("coursefile.ai", { align: "center" });
-    doc.moveDown(0.3);
-    doc.fontSize(14).text("Table 4 Review Report", { align: "center" });
+    // Add page header/footer to every page.
+    const addPageDecor = () => {
+      pageNum++;
+      // Top bar
+      doc.save();
+      doc.rect(0, 0, doc.page.width, 8).fill(IUC_NAVY);
+      doc.rect(0, 8, doc.page.width, 3).fill(IUC_GOLD);
+      doc.restore();
+      // Page header text
+      doc.save();
+      doc.fontSize(7).font("Helvetica").fillColor("#888888");
+      doc.text("INNOVATIVE UNIVERSITY COLLEGE", mx, 18, { width: pw / 2 });
+      doc.text("MASTER OF BUSINESS ADMINISTRATION (MBA)", mx + pw / 2, 18, { width: pw / 2, align: "right" });
+      doc.restore();
+      doc.fillColor("#000000");
+      // Bottom bar
+      doc.save();
+      doc.rect(0, doc.page.height - 8, doc.page.width, 8).fill(IUC_NAVY);
+      doc.fontSize(7).font("Helvetica").fillColor("#888888");
+      doc.text(`coursefile.ai | ${documentName}`, mx, doc.page.height - 22, { width: pw / 2 });
+      doc.text(`Page ${pageNum}`, mx + pw / 2, doc.page.height - 22, { width: pw / 2, align: "right" });
+      doc.restore();
+      doc.fillColor("#000000");
+      doc.y = 38;
+    };
+
+    addPageDecor();
+
+    // Cover section
+    doc.moveDown(2);
+    doc.fontSize(11).font("Helvetica-Bold").fillColor(IUC_TEAL).text("INNOVATIVE UNIVERSITY COLLEGE", { align: "center" });
+    doc.fontSize(9).font("Helvetica").fillColor(IUC_NAVY).text("MASTER OF BUSINESS ADMINISTRATION (MBA)", { align: "center" });
     doc.moveDown(0.5);
-    doc.fontSize(9).font("Helvetica")
-      .text(`Document: ${documentName}    |    Reviewed by: ${agentId.toUpperCase()}    |    Date: ${date}`, { align: "center" });
+    doc.save();
+    doc.moveTo(mx + pw * 0.25, doc.y).lineTo(mx + pw * 0.75, doc.y).lineWidth(2).strokeColor(IUC_GOLD).stroke();
+    doc.restore();
+    doc.moveDown(1.5);
+    doc.fontSize(20).font("Helvetica-Bold").fillColor(IUC_NAVY).text(stripMarkdown(documentName), { align: "center" });
+    doc.moveDown(0.5);
+    doc.fontSize(10).font("Helvetica").fillColor("#555555").text(`Generated: ${date}`, { align: "center" });
     doc.moveDown(0.3);
-    doc.moveTo(50, doc.y).lineTo(50 + pageWidth, doc.y).lineWidth(1).stroke();
-    doc.moveDown(0.8);
+    doc.save();
+    doc.moveTo(mx + pw * 0.3, doc.y).lineTo(mx + pw * 0.7, doc.y).lineWidth(1).strokeColor(IUC_GOLD).stroke();
+    doc.restore();
+    doc.fillColor("#000000");
+    doc.moveDown(2);
 
-    // Parse and render markdown-ish content
+    // Parse and render content
     const lines = content.split("\n");
     for (const line of lines) {
       if (doc.y > doc.page.height - 80) {
         doc.addPage();
+        addPageDecor();
       }
 
       const trimmed = line.trim();
 
-      // Headings
+      // ## Chapter/section headings — IUC style with teal background badge
+      if (trimmed.startsWith("## ")) {
+        doc.moveDown(0.8);
+        const headingText = stripMarkdown(trimmed.slice(3));
+        const headingY = doc.y;
+        doc.save();
+        doc.rect(mx, headingY, pw, 24).fill(IUC_NAVY);
+        doc.restore();
+        doc.fontSize(12).font("Helvetica-Bold").fillColor("#FFFFFF");
+        doc.text(headingText, mx + 10, headingY + 6, { width: pw - 20 });
+        doc.fillColor("#000000");
+        doc.x = mx;
+        doc.y = headingY + 28;
+        doc.moveDown(0.3);
+        continue;
+      }
+      // ### Subsection headings — teal text with underline
       if (trimmed.startsWith("### ")) {
         doc.moveDown(0.5);
-        doc.fontSize(12).font("Helvetica-Bold").text(trimmed.slice(4), { width: pageWidth });
+        const subText = stripMarkdown(trimmed.slice(4));
+        doc.fontSize(11).font("Helvetica-Bold").fillColor(IUC_TEAL).text(subText, { width: pw });
+        doc.save();
+        doc.moveTo(mx, doc.y + 1).lineTo(mx + pw, doc.y + 1).lineWidth(0.5).strokeColor(IUC_TEAL).stroke();
+        doc.restore();
+        doc.fillColor("#000000");
         doc.moveDown(0.3);
         continue;
       }
-      if (trimmed.startsWith("## ")) {
-        doc.moveDown(0.6);
-        doc.fontSize(13).font("Helvetica-Bold").text(trimmed.slice(3), { width: pageWidth });
-        doc.moveDown(0.3);
-        continue;
-      }
+      // # Top-level heading
       if (trimmed.startsWith("# ")) {
-        doc.moveDown(0.6);
-        doc.fontSize(14).font("Helvetica-Bold").text(trimmed.slice(2), { width: pageWidth });
+        doc.moveDown(0.8);
+        doc.fontSize(16).font("Helvetica-Bold").fillColor(IUC_NAVY).text(stripMarkdown(trimmed.slice(2)), { width: pw });
+        doc.fillColor("#000000");
         doc.moveDown(0.4);
         continue;
       }
@@ -425,97 +488,83 @@ async function generateReplyPdf(content: string, documentName: string, agentId: 
       // Table separator rows — skip
       if (/^\|[-\s|:]+\|$/.test(trimmed)) continue;
 
-      // Table rows
+      // Table rows — IUC styled
       if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
         const cells = trimmed.split("|").slice(1, -1).map((c) => stripMarkdown(c.trim()));
-        const isHeader = cells.some((c) => c.startsWith("**"));
+        const isHeader = cells.some((c) => c.startsWith("**")) || cells.every((c) => c === c.toUpperCase() && c.length > 1);
         const cleanCells = cells.map((c) => c.replace(/\*\*/g, ""));
         const numCols = cleanCells.length;
-        const colWidth = pageWidth / numCols;
-        const fontSize = numCols > 4 ? 7 : 8;
-        const startX = 50;
+        const colWidth = pw / numCols;
+        const fontSize = numCols > 5 ? 6.5 : numCols > 4 ? 7 : 8;
 
-        // Check if we need a new page (estimate max row height).
-        if (doc.y > doc.page.height - 100) doc.addPage();
+        if (doc.y > doc.page.height - 100) { doc.addPage(); addPageDecor(); }
         const startY = doc.y;
 
         doc.fontSize(fontSize).font(isHeader ? "Helvetica-Bold" : "Helvetica");
-
-        // Measure the height each cell needs by computing wrapped text height.
-        let maxCellHeight = 12;
+        let maxH = 14;
         for (let i = 0; i < numCols; i++) {
-          const cellText = cleanCells[i] ?? "";
-          const h = doc.heightOfString(cellText, { width: colWidth - 8 });
-          if (h > maxCellHeight) maxCellHeight = h;
+          const h = doc.heightOfString(cleanCells[i] ?? "", { width: colWidth - 8 });
+          if (h > maxH) maxH = h;
         }
-        maxCellHeight = Math.min(maxCellHeight + 4, 80); // cap at 80px per row
+        maxH = Math.min(maxH + 6, 90);
 
-        // Draw cell backgrounds for header.
+        // Header: dark blue bg, white text. Data: alternating white/light grey.
+        doc.save();
         if (isHeader) {
-          doc.save();
-          doc.rect(startX, startY, pageWidth, maxCellHeight).fill("#f0f0f0");
-          doc.restore();
-          doc.fillColor("#000000");
+          doc.rect(mx, startY, pw, maxH).fill(IUC_TABLE_HEADER);
         }
+        doc.restore();
 
-        // Render each cell with proper wrapping.
         for (let i = 0; i < numCols; i++) {
           doc.fontSize(fontSize).font(isHeader ? "Helvetica-Bold" : "Helvetica");
-          doc.text(cleanCells[i] ?? "", startX + i * colWidth + 4, startY + 2, {
+          doc.fillColor(isHeader ? "#FFFFFF" : "#333333");
+          doc.text(cleanCells[i] ?? "", mx + i * colWidth + 4, startY + 3, {
             width: colWidth - 8,
-            height: maxCellHeight - 2,
+            height: maxH - 4,
             lineBreak: true,
           });
         }
+        doc.fillColor("#000000");
 
-        // Draw row border.
+        // Borders
         doc.save();
-        doc.moveTo(startX, startY + maxCellHeight).lineTo(startX + pageWidth, startY + maxCellHeight)
-          .lineWidth(0.3).strokeColor("#cccccc").stroke();
-        // Draw column dividers.
-        for (let i = 1; i < numCols; i++) {
-          doc.moveTo(startX + i * colWidth, startY).lineTo(startX + i * colWidth, startY + maxCellHeight)
-            .lineWidth(0.2).stroke();
+        doc.strokeColor("#CCCCCC").lineWidth(0.3);
+        doc.moveTo(mx, startY + maxH).lineTo(mx + pw, startY + maxH).stroke();
+        for (let i = 0; i <= numCols; i++) {
+          doc.moveTo(mx + i * colWidth, startY).lineTo(mx + i * colWidth, startY + maxH).stroke();
         }
         doc.restore();
         doc.strokeColor("#000000");
 
-        doc.x = startX;
-        doc.y = startY + maxCellHeight;
+        doc.x = mx;
+        doc.y = startY + maxH;
         continue;
       }
 
-      // Numbered list items
+      // Numbered list
       if (/^\d+\.\s/.test(trimmed)) {
-        doc.fontSize(10).font("Helvetica").text(stripMarkdown(trimmed), { width: pageWidth, indent: 15 });
-        doc.moveDown(0.2);
+        doc.fontSize(9.5).font("Helvetica").fillColor("#333333").text(stripMarkdown(trimmed), mx + 12, doc.y, { width: pw - 12 });
+        doc.fillColor("#000000");
+        doc.moveDown(0.15);
         continue;
       }
 
-      // Bullet points
+      // Bullets
       if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-        doc.fontSize(10).font("Helvetica").text("  \u2022 " + stripMarkdown(trimmed.slice(2)), { width: pageWidth });
+        doc.fontSize(9.5).font("Helvetica").fillColor("#333333").text("\u2022  " + stripMarkdown(trimmed.slice(2)), mx + 12, doc.y, { width: pw - 12 });
+        doc.fillColor("#000000");
         doc.moveDown(0.1);
         continue;
       }
 
-      // Empty line
-      if (!trimmed) {
-        doc.moveDown(0.4);
-        continue;
-      }
+      // Empty
+      if (!trimmed) { doc.moveDown(0.3); continue; }
 
-      // Regular paragraph
-      doc.fontSize(10).font("Helvetica").text(stripMarkdown(trimmed), { width: pageWidth });
+      // Paragraph
+      doc.fontSize(9.5).font("Helvetica").fillColor("#333333").text(stripMarkdown(trimmed), { width: pw });
+      doc.fillColor("#000000");
       doc.moveDown(0.15);
     }
-
-    // Footer
-    doc.moveDown(1);
-    doc.moveTo(50, doc.y).lineTo(50 + pageWidth, doc.y).lineWidth(0.5).stroke();
-    doc.moveDown(0.3);
-    doc.fontSize(8).font("Helvetica-Oblique").fillColor("#666666")
-      .text("Generated by coursefile.ai — MQA COPPA Table 4 Compliance System", { align: "center" });
 
     doc.end();
   });
