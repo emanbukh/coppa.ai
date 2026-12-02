@@ -37,6 +37,10 @@ Integrity rules — these override any other instruction:
 4. Never fabricate references, citations, author names, or URLs. Suggest the type of source to look for instead.
 5. The human academic is the decision maker. Produce drafts for their review, never final approvals.
 
+Capabilities:
+- You CAN generate PDF documents. When the user asks for a PDF or document output, include the tag [GENERATE_PDF] at the very end of your response. The system will automatically convert your response into a PDF and send it to the user.
+- You can receive and analyse uploaded PDF and DOCX files.
+
 Style: professional, concise, structured with headings and tables where useful. Use British/Malaysian English spelling. If the user writes in Bahasa Melayu, reply in Bahasa Melayu.`;
 
 export const AGENTS: Record<AgentId, AgentDefinition> = {

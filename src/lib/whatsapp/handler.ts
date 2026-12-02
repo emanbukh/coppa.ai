@@ -211,26 +211,27 @@ export async function handleWhatsAppMessage(
     .eq("id", conversationId);
 
   // 10. Send reply back via WhatsApp.
-  // For document analyses (long replies), also send as PDF.
+  // Detect PDF generation request: either from document analysis or [GENERATE_PDF] tag.
+  const wantsPdf = reply.includes("[GENERATE_PDF]") || (input.document && reply.length > 500);
+  const cleanReply = reply.replace(/\[GENERATE_PDF\]/g, "").trim();
+
   try {
-    if (input.document && reply.length > 500) {
-      // Send a brief summary first.
-      const summary = reply.length > 4000
-        ? reply.slice(0, 3900) + "\n\n_[Full report attached as PDF]_"
-        : reply;
+    if (wantsPdf) {
+      const summary = cleanReply.length > 4000
+        ? cleanReply.slice(0, 3900) + "\n\n_[Full report attached as PDF]_"
+        : cleanReply;
       await sendText(config, phone, summary);
 
-      // Generate and send PDF of the full analysis.
       try {
-        const pdfBase64 = await generateReplyPdf(reply, input.document.fileName ?? "document", effectiveAgent);
-        const fileName = `Table4_Review_${new Date().toISOString().slice(0, 10)}.pdf`;
-        await sendDocument(config, phone, pdfBase64, fileName, "📋 Full Table 4 analysis report");
+        const docName = input.document?.fileName ?? "coursefile";
+        const pdfBase64 = await generateReplyPdf(cleanReply, docName, effectiveAgent);
+        const fileName = `Coursefile_Report_${new Date().toISOString().slice(0, 10)}.pdf`;
+        await sendDocument(config, phone, pdfBase64, fileName, "📋 coursefile.ai report");
       } catch (pdfErr) {
         log.error("whatsapp.pdf_generation_failed", { err: pdfErr });
-        // PDF failed but text was already sent — not critical.
       }
     } else {
-      await sendText(config, phone, reply);
+      await sendText(config, phone, cleanReply);
     }
   } catch (err) {
     log.error("whatsapp.send_failed", { err, phone: phone.slice(-4) });
