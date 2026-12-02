@@ -565,6 +565,78 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"whatsapp_contacts": {
+                  Row: {
+                    "created_at": string,"display_name": string | null,"id": string,"institution_id": string,"phone": string,"updated_at": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"display_name"?: string | null,"id"?: string,"institution_id": string,"phone": string,"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"display_name"?: string | null,"id"?: string,"institution_id"?: string,"phone"?: string,"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "whatsapp_contacts_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"whatsapp_conversations": {
+                  Row: {
+                    "agent_id": string,"contact_id": string,"created_at": string,"id": string,"institution_id": string,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id"?: string,"contact_id": string,"created_at"?: string,"id"?: string,"institution_id": string,"title"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "agent_id"?: string,"contact_id"?: string,"created_at"?: string,"id"?: string,"institution_id"?: string,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "whatsapp_conversations_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "whatsapp_contacts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "whatsapp_conversations_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"whatsapp_messages": {
+                  Row: {
+                    "agent_id": string | null,"content": string,"conversation_id": string,"created_at": string,"id": string,"institution_id": string,"metadata": NonNullable<Json>,"role": Database["public"]['Enums']["message_role"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id"?: string | null,"content": string,"conversation_id": string,"created_at"?: string,"id"?: string,"institution_id": string,"metadata"?: NonNullable<Json>,"role": Database["public"]['Enums']["message_role"]
+                  }
+                  Update: {
+                    "agent_id"?: string | null,"content"?: string,"conversation_id"?: string,"created_at"?: string,"id"?: string,"institution_id"?: string,"metadata"?: NonNullable<Json>,"role"?: Database["public"]['Enums']["message_role"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "whatsapp_messages_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "whatsapp_conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "whatsapp_messages_institution_id_fkey"
+      columns: ["institution_id"]
+isOneToOne: false
+      referencedRelation: "institutions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {

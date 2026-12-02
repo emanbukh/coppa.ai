@@ -15,9 +15,15 @@ const publicSchema = z.object({
 const serverSchema = publicSchema.extend({
   SUPABASE_SECRET_KEY: z.string().min(20).optional(),
   ANTHROPIC_API_KEY: z.string().min(10).optional(),
-  COPPA_AI_MODEL: z.string().min(3).default("claude-opus-5-5"),
-  COPPA_AI_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
+  COURSEFILE_AI_MODEL: z.string().min(3).default("claude-opus-5-5"),
+  COURSEFILE_AI_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("medium"),
   REDIS_URL: z.url().default("redis://localhost:6379"),
+  // WhatsApp / Evolution API (all optional — WhatsApp features disabled when unset)
+  EVOLUTION_API_URL: z.url().optional(),
+  EVOLUTION_API_KEY: z.string().min(1).optional(),
+  EVOLUTION_INSTANCE: z.string().min(1).optional(),
+  WHATSAPP_WEBHOOK_SECRET: z.string().min(1).optional(),
+  WHATSAPP_DEFAULT_INSTITUTION_ID: z.uuid().optional(),
 });
 
 export type PublicEnv = z.infer<typeof publicSchema>;

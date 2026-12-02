@@ -8,8 +8,9 @@ import { Worker } from "bullmq";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import { getRedis } from "@/lib/queue/connection";
-import { QUEUE_NAMES, exportJobSchema, exportStoragePath, type ExportJobData, type KnowledgeJobData } from "@/lib/queue/jobs";
+import { QUEUE_NAMES, exportJobSchema, exportStoragePath, type ExportJobData, type KnowledgeJobData, type WhatsAppJobData } from "@/lib/queue/jobs";
 import { processKnowledge } from "./knowledge";
+import { processWhatsApp } from "./whatsapp";
 import { log } from "@/lib/log";
 import { EXPORT_CONTENT_TYPES, renderExport, toExportDocument } from "@/lib/export/build";
 
@@ -81,10 +82,17 @@ const knowledgeWorker = new Worker<KnowledgeJobData>(QUEUE_NAMES.knowledge, (job
 knowledgeWorker.on("failed", (job, err) => log.error("worker.knowledge_failed", { jobId: job?.id, err }));
 knowledgeWorker.on("completed", (job, result) => log.info("worker.knowledge_ready", { jobId: job.id, chunks: result.chunks }));
 
+const whatsappWorker = new Worker<WhatsAppJobData>(QUEUE_NAMES.whatsapp, (job) => processWhatsApp(supabase, job.data), {
+  connection: getRedis(),
+  concurrency: 2,
+});
+whatsappWorker.on("failed", (job, err) => log.error("worker.whatsapp_failed", { jobId: job?.id, attempt: job?.attemptsMade, err }));
+whatsappWorker.on("completed", (job) => log.info("worker.whatsapp_completed", { jobId: job.id }));
+
 async function shutdown() {
-  await Promise.all([worker.close(), knowledgeWorker.close()]);
+  await Promise.all([worker.close(), knowledgeWorker.close(), whatsappWorker.close()]);
   process.exit(0);
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
-log.info("worker.started", { queues: [QUEUE_NAMES.exports, QUEUE_NAMES.knowledge] });
+log.info("worker.started", { queues: [QUEUE_NAMES.exports, QUEUE_NAMES.knowledge, QUEUE_NAMES.whatsapp] });
