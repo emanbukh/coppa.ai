@@ -488,10 +488,17 @@ async function generateReplyPdf(content: string, documentName: string, agentId: 
       // Table separator rows — skip
       if (/^\|[-\s|:]+\|$/.test(trimmed)) continue;
 
-      // Table rows — IUC styled
-      if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
-        const cells = trimmed.split("|").slice(1, -1).map((c) => stripMarkdown(c.trim()));
-        const isHeader = cells.some((c) => c.startsWith("**")) || cells.every((c) => c === c.toUpperCase() && c.length > 1);
+      // Table rows — IUC styled. Detect both proper markdown (|...|) and loose format (text | text | text).
+      const looksLikeTable = (trimmed.startsWith("|") && trimmed.endsWith("|")) ||
+        (!trimmed.startsWith("-") && !trimmed.startsWith("*") && (trimmed.match(/\|/g) ?? []).length >= 2 && trimmed.length < 500);
+      if (looksLikeTable) {
+        // Handle both |cell|cell| and cell | cell | cell formats
+        const rawCells = trimmed.startsWith("|") && trimmed.endsWith("|")
+          ? trimmed.split("|").slice(1, -1)
+          : trimmed.split("|");
+        const cells = rawCells.map((c) => stripMarkdown(c.trim())).filter((c) => c.length > 0);
+        if (cells.length < 2) { doc.fontSize(9.5).font("Helvetica").text(trimmed, { width: pw }); doc.moveDown(0.15); continue; }
+        const isHeader = cells.some((c) => c.startsWith("**")) || (cells.every((c) => c === c.toUpperCase() && c.length > 1) && cells.length >= 2);
         const cleanCells = cells.map((c) => c.replace(/\*\*/g, ""));
         const numCols = cleanCells.length;
         const colWidth = pw / numCols;
