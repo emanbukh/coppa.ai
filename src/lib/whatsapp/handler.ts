@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { buildSystemPrompt } from "@/lib/agents/registry";
+import { buildSystemPrompt, type AgentId } from "@/lib/agents/registry";
 import { routeRequest } from "@/lib/agents/router";
 import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
@@ -137,7 +137,129 @@ export async function handleWhatsAppMessage(
     },
   });
 
-  // 6. Load conversation history.
+  // 6. Load context.
+  const [active, sources] = await Promise.all([
+    loadActiveRuleset(supabase, institutionId),
+    retrieveSources(supabase, institutionId, text),
+  ]);
+  const institutionContext = [
+    `Institution: ${institution.name}.`,
+    `Channel: WhatsApp. User: ${pushName ?? "Unknown"} (${phone.slice(-4)}).`,
+    sources.block,
+  ].filter(Boolean).join("\n");
+
+  // 7. DOCUMENT UPLOAD → auto-generate ALL outputs simultaneously.
+  if (documentText && input.document) {
+    await sendText(config, phone, "📄 Document received. Generating all coursefile outputs...\n\nThis may take a few minutes. I will send you download links for each document.");
+
+    const docContent = documentText.slice(0, 25000);
+    const appUrl = serverEnv().NEXT_PUBLIC_APP_URL;
+    const date = new Date().toISOString().slice(0, 10);
+
+    const agentTasks: { agentId: AgentId; label: string; prompt: string }[] = [
+      {
+        agentId: "jebat",
+        label: "Table 4 Review",
+        prompt: `Review and improve this Table 4 document. Check compliance against MQA COPPA standards. Provide the improved version with all 13 sections properly filled.\n\nDOCUMENT:\n${docContent}`,
+      },
+      {
+        agentId: "kasturi",
+        label: "Lesson Plan & Course Outline",
+        prompt: `Based on this Table 4 document, generate a complete week-by-week lesson plan and course outline. Map each week to CLOs, topics, teaching methods, and assessments.\n\nDOCUMENT:\n${docContent}`,
+      },
+      {
+        agentId: "kasturi",
+        label: "Teaching Notes",
+        prompt: `Based on this Table 4 document, generate structured teaching notes for each topic. Include learning objectives, key concepts, activities, discussion questions, and references for each topic.\n\nDOCUMENT:\n${docContent}`,
+      },
+      {
+        agentId: "lekir",
+        label: "JSU & CLO-PLO Analysis",
+        prompt: `Based on this Table 4 document, generate:\n1. JSU (Jadual Spesifikasi Ujian) - test specification table\n2. CLO-PLO mapping analysis with gap identification\n3. Taxonomy level assessment\n\nDOCUMENT:\n${docContent}`,
+      },
+      {
+        agentId: "bendahara",
+        label: "Course Assessment Plan",
+        prompt: `Based on this Table 4 document, generate a complete Course Assessment Plan (CAP) with aligned assessments, weightage breakdown, rubric criteria, and CQI alignment.\n\nDOCUMENT:\n${docContent}`,
+      },
+      {
+        agentId: "lekiu",
+        label: "Teaching Activities & SLT",
+        prompt: `Based on this Table 4 document, generate a detailed plan of teaching and learning activities with SLT breakdown by delivery mode (F2F Physical, F2F Online, NF2F Independent) for each topic.\n\nDOCUMENT:\n${docContent}`,
+      },
+      {
+        agentId: "tuah",
+        label: "CQI Report",
+        prompt: `Based on this Table 4 document, generate a CQI (Continuous Quality Improvement) report. Include compliance audit findings, gap analysis, action plans, and improvement tracking using PDCA cycle.\n\nDOCUMENT:\n${docContent}`,
+      },
+    ];
+
+    const provider = getLlmProvider();
+    const links: string[] = [];
+
+    // Process each agent sequentially (to stay within rate limits).
+    for (const task of agentTasks) {
+      try {
+        await sendText(config, phone, `⏳ Generating: ${task.label}...`);
+
+        const system = buildSystemPrompt(task.agentId, {
+          rulesetSummary: summariseRuleset(active.ruleset),
+          institutionContext,
+          delegatedBy: "jarvis",
+        });
+
+        let result = "";
+        for await (const event of provider.streamChat({
+          system,
+          messages: [{ role: "user", content: task.prompt }],
+        })) {
+          if (event.type === "text") result += event.text;
+        }
+        result = result.replace(/\[GENERATE_PDF\]/g, "").trim();
+
+        if (result) {
+          const pdfBase64 = await generateReplyPdf(result, task.label, task.agentId);
+          const fileId = randomUUID().replace(/-/g, "").slice(0, 16);
+          const fileName = `${task.label.replace(/[^a-zA-Z0-9 ]/g, "").replace(/\s+/g, "_")}_${date}.pdf`;
+
+          await supabase.from("generated_files" as never).insert({
+            id: fileId, institution_id: institutionId,
+            file_name: fileName, content_type: "application/pdf", data: pdfBase64,
+          } as never);
+
+          links.push(`${task.label}:\n${appUrl}/api/files/${fileId}`);
+
+          // Store in messages.
+          await supabase.from("whatsapp_messages").insert({
+            conversation_id: conversationId, institution_id: institutionId,
+            role: "assistant", agent_id: task.agentId, content: result.slice(0, 5000),
+            metadata: { fileId, fileName, rulesetId: active.id },
+          });
+        }
+      } catch (err) {
+        log.error("whatsapp.agent_task_failed", { err, agent: task.agentId, label: task.label });
+        links.push(`${task.label}: (generation failed — please retry)`);
+      }
+    }
+
+    // Send all download links.
+    await sendText(config, phone,
+      `COURSEFILE.AI - COMPLETE OUTPUT\n` +
+      `Document: ${input.document.fileName ?? "uploaded file"}\n` +
+      `Generated: ${date}\n\n` +
+      links.join("\n\n") +
+      `\n\nAll documents follow MQA COPPA standards.`
+    );
+
+    await supabase.from("whatsapp_conversations")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", conversationId);
+
+    log.info("whatsapp.full_generation_complete", { phone: phone.slice(-4), outputs: links.length });
+    return;
+  }
+
+  // 8. Normal text conversation — single agent routing.
   const { data: history } = await supabase
     .from("whatsapp_messages")
     .select("role, content")
@@ -151,31 +273,15 @@ export async function handleWhatsAppMessage(
     .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
   while (turns.length > 0 && turns[0]!.role !== "user") turns.shift();
 
-  // 7. Route through JARVIS (use document content for better routing).
-  const routingText = documentText ? `${text} table 4 course information` : text;
-  const routing = routeRequest(routingText);
+  const routing = routeRequest(text);
   const effectiveAgent = routing.agentId;
-
-  // 7. Build system prompt with context.
-  const [active, sources] = await Promise.all([
-    loadActiveRuleset(supabase, institutionId),
-    retrieveSources(supabase, institutionId, text),
-  ]);
 
   const system = buildSystemPrompt(effectiveAgent, {
     rulesetSummary: summariseRuleset(active.ruleset),
-    institutionContext: [
-      `Institution: ${institution.name}.`,
-      `Channel: WhatsApp. User: ${pushName ?? "Unknown"} (${phone.slice(-4)}).`,
-      `Keep responses concise — this is a mobile chat interface.`,
-      sources.block,
-    ]
-      .filter(Boolean)
-      .join("\n"),
+    institutionContext: institutionContext + "\nKeep responses concise — this is a mobile chat interface.",
     delegatedBy: effectiveAgent !== "jarvis" ? "jarvis" : undefined,
   });
 
-  // 8. Call LLM and collect full response.
   let reply: string;
   try {
     const provider = getLlmProvider();
@@ -193,66 +299,20 @@ export async function handleWhatsAppMessage(
     }
   }
 
-  // 9. Store the assistant message.
+  const cleanReply = reply.replace(/\[GENERATE_PDF\]/g, "").trim();
+
   await supabase.from("whatsapp_messages").insert({
-    conversation_id: conversationId,
-    institution_id: institutionId,
-    role: "assistant",
-    agent_id: effectiveAgent,
-    content: reply,
-    metadata: {
-      rulesetId: active.id,
-      sources: sources.refs.map((r) => ({ ...r })),
-      routingReason: routing.reason,
-    },
+    conversation_id: conversationId, institution_id: institutionId,
+    role: "assistant", agent_id: effectiveAgent, content: cleanReply,
+    metadata: { rulesetId: active.id, routingReason: routing.reason },
   });
 
-  await supabase
-    .from("whatsapp_conversations")
+  await supabase.from("whatsapp_conversations")
     .update({ updated_at: new Date().toISOString() })
     .eq("id", conversationId);
 
-  // 10. Send reply back via WhatsApp.
-  const wantsPdf = reply.includes("[GENERATE_PDF]") || (input.document && reply.length > 500);
-  const cleanReply = reply.replace(/\[GENERATE_PDF\]/g, "").trim();
-
   try {
-    if (wantsPdf) {
-      // Generate PDF and host it, send link.
-      try {
-        const docName = input.document?.fileName ?? "coursefile";
-        const pdfBase64 = await generateReplyPdf(cleanReply, docName, effectiveAgent);
-        const fileId = randomUUID().replace(/-/g, "").slice(0, 16);
-        const fileName = `Coursefile_${effectiveAgent.toUpperCase()}_${new Date().toISOString().slice(0, 10)}.pdf`;
-
-        // Store in DB for download.
-        await supabase.from("generated_files" as never).insert({
-          id: fileId,
-          institution_id: institutionId,
-          file_name: fileName,
-          content_type: "application/pdf",
-          data: pdfBase64,
-        } as never);
-
-        const appUrl = serverEnv().NEXT_PUBLIC_APP_URL;
-        const downloadUrl = `${appUrl}/api/files/${fileId}`;
-
-        // Send brief summary + download link.
-        const summary = cleanReply.length > 1500
-          ? cleanReply.slice(0, 1400) + "\n\n..."
-          : cleanReply;
-        await sendText(config, phone,
-          `${summary}\n\n` +
-          `📄 Download full report:\n${downloadUrl}`
-        );
-      } catch (pdfErr) {
-        log.error("whatsapp.pdf_generation_failed", { err: pdfErr });
-        // Fallback: send text only.
-        await sendText(config, phone, cleanReply);
-      }
-    } else {
-      await sendText(config, phone, cleanReply);
-    }
+    await sendText(config, phone, cleanReply);
   } catch (err) {
     log.error("whatsapp.send_failed", { err, phone: phone.slice(-4) });
     throw err;
