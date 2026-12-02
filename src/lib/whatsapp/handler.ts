@@ -419,24 +419,20 @@ async function generateReplyPdf(content: string, documentName: string, agentId: 
 
     addPageDecor();
 
-    // Cover section
-    doc.moveDown(2);
+    // Compact cover section — no excessive spacing
+    doc.moveDown(0.5);
     doc.fontSize(11).font("Helvetica-Bold").fillColor(IUC_TEAL).text("INNOVATIVE UNIVERSITY COLLEGE", { align: "center" });
     doc.fontSize(9).font("Helvetica").fillColor(IUC_NAVY).text("MASTER OF BUSINESS ADMINISTRATION (MBA)", { align: "center" });
-    doc.moveDown(0.5);
-    doc.save();
-    doc.moveTo(mx + pw * 0.25, doc.y).lineTo(mx + pw * 0.75, doc.y).lineWidth(2).strokeColor(IUC_GOLD).stroke();
-    doc.restore();
-    doc.moveDown(1.5);
-    doc.fontSize(20).font("Helvetica-Bold").fillColor(IUC_NAVY).text(stripMarkdown(documentName), { align: "center" });
-    doc.moveDown(0.5);
-    doc.fontSize(10).font("Helvetica").fillColor("#555555").text(`Generated: ${date}`, { align: "center" });
     doc.moveDown(0.3);
     doc.save();
-    doc.moveTo(mx + pw * 0.3, doc.y).lineTo(mx + pw * 0.7, doc.y).lineWidth(1).strokeColor(IUC_GOLD).stroke();
+    doc.moveTo(mx + pw * 0.3, doc.y).lineTo(mx + pw * 0.7, doc.y).lineWidth(2).strokeColor(IUC_GOLD).stroke();
     doc.restore();
+    doc.moveDown(0.6);
+    doc.fontSize(16).font("Helvetica-Bold").fillColor(IUC_NAVY).text(stripMarkdown(documentName), { align: "center" });
+    doc.moveDown(0.2);
+    doc.fontSize(9).font("Helvetica").fillColor("#555555").text(`Generated: ${date}`, { align: "center" });
     doc.fillColor("#000000");
-    doc.moveDown(2);
+    doc.moveDown(0.8);
 
     // Parse and render content
     const lines = content.split("\n");
@@ -448,9 +444,9 @@ async function generateReplyPdf(content: string, documentName: string, agentId: 
 
       const trimmed = line.trim();
 
-      // ## Chapter/section headings — IUC style with teal background badge
+      // ## Chapter/section headings — IUC style with navy background badge
       if (trimmed.startsWith("## ")) {
-        doc.moveDown(0.8);
+        doc.moveDown(0.5);
         const headingText = stripMarkdown(trimmed.slice(3));
         const headingY = doc.y;
         doc.save();
@@ -564,8 +560,8 @@ async function generateReplyPdf(content: string, documentName: string, agentId: 
         continue;
       }
 
-      // Empty
-      if (!trimmed) { doc.moveDown(0.3); continue; }
+      // Empty — small gap, don't waste space
+      if (!trimmed) { doc.moveDown(0.15); continue; }
 
       // Paragraph
       doc.fontSize(9.5).font("Helvetica").fillColor("#333333").text(stripMarkdown(trimmed), { width: pw });
