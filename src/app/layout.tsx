@@ -9,7 +9,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "COPPA.ai — AI Academic Compliance System", template: "%s · COPPA.ai" },
+  title: { default: "coursefile.ai — AI Academic Compliance System", template: "%s · coursefile.ai" },
   description:
     "Multi-agent AI workspace for academicians and quality assurance teams: Table 4, lesson plans, CLO/PLO analysis, assessment plans and CQI.",
 };

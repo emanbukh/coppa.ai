@@ -10,7 +10,7 @@ import remarkGfm from "remark-gfm";
  */
 export function Markdown({ children }: { children: string }) {
   return (
-    <div className="prose-coppa prose-chat">
+    <div className="prose-coursefile prose-chat">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{

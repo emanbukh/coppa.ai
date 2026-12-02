@@ -38,7 +38,7 @@ begin
       or new.approved_at is distinct from old.approved_at
       or new.submitted_by is distinct from old.submitted_by
       or new.submitted_at is distinct from old.submitted_at)
-     and coalesce(current_setting('coppa.workflow', true), '') <> 'on' then
+     and coalesce(current_setting('coursefile.workflow', true), '') <> 'on' then
     raise exception 'document status changes must go through the review workflow' using errcode = '42501';
   end if;
   return new;
@@ -76,9 +76,9 @@ begin
     raise exception 'This document is under review. Withdraw it before editing.' using errcode = 'P0001';
   end if;
   if st = 'approved' then
-    perform set_config('coppa.workflow', 'on', true);
+    perform set_config('coursefile.workflow', 'on', true);
     update public.documents set status = 'draft' where id = new.document_id;
-    perform set_config('coppa.workflow', 'off', true);
+    perform set_config('coursefile.workflow', 'off', true);
   end if;
   return new;
 end;
@@ -103,9 +103,9 @@ begin
   if d.status <> 'draft' then
     raise exception 'Only draft documents can be submitted for review.' using errcode = 'P0001';
   end if;
-  perform set_config('coppa.workflow', 'on', true);
+  perform set_config('coursefile.workflow', 'on', true);
   update public.documents set status = 'in_review', submitted_by = auth.uid(), submitted_at = now() where id = p_doc;
-  perform set_config('coppa.workflow', 'off', true);
+  perform set_config('coursefile.workflow', 'off', true);
   insert into public.document_reviews (institution_id, document_id, version, actor_id, decision, comment)
   values (d.institution_id, d.id, d.current_version, auth.uid(), 'submitted', nullif(trim(p_comment), ''));
 end;
@@ -128,9 +128,9 @@ begin
   if d.status <> 'in_review' then
     raise exception 'Only documents under review can be withdrawn.' using errcode = 'P0001';
   end if;
-  perform set_config('coppa.workflow', 'on', true);
+  perform set_config('coursefile.workflow', 'on', true);
   update public.documents set status = 'draft' where id = p_doc;
-  perform set_config('coppa.workflow', 'off', true);
+  perform set_config('coursefile.workflow', 'off', true);
   insert into public.document_reviews (institution_id, document_id, version, actor_id, decision)
   values (d.institution_id, d.id, d.current_version, auth.uid(), 'withdrawn');
 end;
@@ -164,7 +164,7 @@ begin
   if p_decision = 'changes_requested' and note is null then
     raise exception 'Explain the changes you are requesting.' using errcode = 'P0001';
   end if;
-  perform set_config('coppa.workflow', 'on', true);
+  perform set_config('coursefile.workflow', 'on', true);
   if p_decision = 'approved' then
     update public.documents
     set status = 'approved', approved_version = d.current_version, approved_by = auth.uid(), approved_at = now()
@@ -172,7 +172,7 @@ begin
   else
     update public.documents set status = 'draft' where id = p_doc;
   end if;
-  perform set_config('coppa.workflow', 'off', true);
+  perform set_config('coursefile.workflow', 'off', true);
   insert into public.document_reviews (institution_id, document_id, version, actor_id, decision, comment)
   values (d.institution_id, d.id, d.current_version, auth.uid(), p_decision, note);
 end;

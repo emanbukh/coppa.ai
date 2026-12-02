@@ -1,4 +1,4 @@
-# Academic Rules — COPPA.ai
+# Academic Rules — coursefile.ai
 
 > Permanent rule #7: **never fabricate academic requirements.** This document is the register of every rule the
 > software enforces, where it comes from, and whether a qualified human has verified it.
@@ -72,7 +72,7 @@ Method implemented (institutions may define others; shown on every attainment pa
 CLO rate = students with score ≥ threshold ÷ students assessed; CLO met when rate ≥ target; course-level PLO rate =
 unweighted mean of mapped CLO rates. Results are stored as per-CLO aggregates (count, sum, 0–100 score histogram) so
 thresholds can change without re-import; **student identifiers and individual scores are never stored**.
-Import format is COPPA.ai's own per-course template (one row per student, one column per CLO) — institution-specific
+Import format is coursefile.ai's own per-course template (one row per student, one column per CLO) — institution-specific
 layouts (open item) can be mapped onto it later. CQI reports are pre-filled with facts only; analysis and actions
 are written by people (optionally drafted by TUAH with the attainment summary as context).
 

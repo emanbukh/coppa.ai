@@ -129,7 +129,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
     rulesetSummary: summariseRuleset(active.ruleset),
     institutionContext: [
       `Institution: ${membership.institutionName}. User role: ${membership.role}.`,
-      course ? `COURSE CONTEXT (from COPPA.ai records):\n${formatCourseContext(course)}` : null,
+      course ? `COURSE CONTEXT (from coursefile.ai records):\n${formatCourseContext(course)}` : null,
       sources.block,
     ]
       .filter(Boolean)

@@ -9,7 +9,7 @@ export function Logo({ className, href = "/" }: { className?: string; href?: str
         <GraduationCap className="size-4.5" aria-hidden />
       </span>
       <span>
-        COPPA<span className="text-primary">.ai</span>
+        coursefile<span className="text-primary">.ai</span>
       </span>
     </Link>
   );

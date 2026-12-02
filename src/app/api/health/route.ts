@@ -34,7 +34,7 @@ function authorised(request: Request): boolean {
 export async function GET(request: Request) {
   const base = {
     status: "ok",
-    service: "coppa-ai",
+    service: "coursefile-ai",
     checks: { supabaseConfigured: isSupabaseConfigured(), aiConfigured: Boolean(process.env.ANTHROPIC_API_KEY) },
     time: new Date().toISOString(),
   };

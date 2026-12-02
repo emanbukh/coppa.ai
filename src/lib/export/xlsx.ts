@@ -8,7 +8,7 @@ import { exportDocumentSchema, type ExportDocument } from "./model";
 export async function renderXlsx(input: ExportDocument): Promise<Buffer> {
   const doc = exportDocumentSchema.parse(input);
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "COPPA.ai";
+  workbook.creator = "coursefile.ai";
   workbook.created = new Date();
 
   const summary = workbook.addWorksheet("Summary");

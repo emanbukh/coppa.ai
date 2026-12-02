@@ -1,4 +1,4 @@
-# Roadmap — COPPA.ai
+# Roadmap — coursefile.ai
 
 Each phase ends with: `pnpm verify` + `pnpm test:db` + `pnpm test:e2e` green, docs updated, commit.
 

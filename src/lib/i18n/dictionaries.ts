@@ -25,7 +25,7 @@ export const en = {
   "landing.eyebrow": "AI Academic Compliance System",
   "landing.title": "Curriculum documents, drafted with rigour.",
   "landing.lead":
-    "COPPA.ai gives lecturers, programme leaders and QA teams a team of specialist AI agents for Table 4, lesson plans, CLO–PLO analysis, assessment plans, teaching activities and continual quality improvement.",
+    "coursefile.ai gives lecturers, programme leaders and QA teams a team of specialist AI agents for Table 4, lesson plans, CLO–PLO analysis, assessment plans, teaching activities and continual quality improvement.",
   "landing.cta": "Create your workspace",
   "landing.p1.title": "Multi-agent workspace",
   "landing.p1.body": "JARVIS orchestrates six specialists so each document is drafted by the agent that knows it best.",
@@ -46,7 +46,7 @@ export const en = {
   "auth.wait": "Please wait…",
   "auth.signInButton": "Sign in",
   "auth.createButton": "Create account",
-  "auth.newHere": "New to COPPA.ai?",
+  "auth.newHere": "New to coursefile.ai?",
   "auth.createLink": "Create an account",
   "auth.haveAccount": "Already have an account?",
   "auth.signInLink": "Sign in",
@@ -101,7 +101,7 @@ export const ms = {
   "landing.eyebrow": "Sistem Pematuhan Akademik AI",
   "landing.title": "Dokumen kurikulum, digubal dengan teliti.",
   "landing.lead":
-    "COPPA.ai menyediakan pensyarah, ketua program dan pasukan jaminan kualiti dengan pasukan ejen AI pakar untuk Jadual 4, rancangan pengajaran, analisis CLO–PLO, pelan penilaian, aktiviti pengajaran dan penambahbaikan kualiti berterusan.",
+    "coursefile.ai menyediakan pensyarah, ketua program dan pasukan jaminan kualiti dengan pasukan ejen AI pakar untuk Jadual 4, rancangan pengajaran, analisis CLO–PLO, pelan penilaian, aktiviti pengajaran dan penambahbaikan kualiti berterusan.",
   "landing.cta": "Cipta ruang kerja anda",
   "landing.p1.title": "Ruang kerja pelbagai ejen",
   "landing.p1.body": "JARVIS menyelaras enam ejen pakar supaya setiap dokumen digubal oleh ejen yang paling arif tentangnya.",
@@ -122,7 +122,7 @@ export const ms = {
   "auth.wait": "Sila tunggu…",
   "auth.signInButton": "Log masuk",
   "auth.createButton": "Cipta akaun",
-  "auth.newHere": "Baharu di COPPA.ai?",
+  "auth.newHere": "Baharu di coursefile.ai?",
   "auth.createLink": "Cipta akaun",
   "auth.haveAccount": "Sudah mempunyai akaun?",
   "auth.signInLink": "Log masuk",
@@ -155,7 +155,7 @@ export const ms = {
 export const LOCALES = ["en", "ms"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DICTIONARIES: Record<Locale, Record<MessageKey, string>> = { en, ms };
-export const LOCALE_COOKIE = "coppa_locale";
+export const LOCALE_COOKIE = "coursefile_locale";
 
 export function isLocale(v: unknown): v is Locale {
   return v === "en" || v === "ms";

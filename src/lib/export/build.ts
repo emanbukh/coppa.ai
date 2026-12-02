@@ -19,8 +19,8 @@ export function toExportDocument(input: {
   return {
     title: input.title,
     subtitle: approved
-      ? "Approved through the COPPA.ai review workflow"
-      : "Draft generated with COPPA.ai — requires academic review before submission",
+      ? "Approved through the coursefile.ai review workflow"
+      : "Draft generated with coursefile.ai — requires academic review before submission",
     metadata: { "Document type": input.docType, Version: String(input.version), Status: approved ? "Approved" : "Not approved" },
     blocks: tiptapToBlocks(input.content as PmNode),
   };

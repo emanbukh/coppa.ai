@@ -1,4 +1,4 @@
-# Deployment — COPPA.ai
+# Deployment — coursefile.ai
 
 > **Production deployment requires explicit human approval** (permanent rule #14). Nothing in this repo deploys
 > automatically.
@@ -15,7 +15,7 @@ pnpm dev:all        # Next.js dev server (http://localhost:3000) + worker, prefi
 | App | http://localhost:3000 |
 | Supabase Studio | http://127.0.0.1:55323 |
 | Mailpit (auth emails) | http://127.0.0.1:55324 |
-| Demo logins (after seed) | owner@ / qa@ / leader@ / lecturer@demo.local · password `coppa-demo-2026` |
+| Demo logins (after seed) | owner@ / qa@ / leader@ / lecturer@demo.local · password `coursefile-demo-2026` |
 | Deep health | `curl 'http://localhost:3000/api/health?deep=1'` (open in dev; needs `HEALTH_CHECK_TOKEN` in production) |
 | Backups | `pnpm db:backup` → `./backups/schema-*.sql`, `data-*.sql` (git-ignored; may contain personal data) |
 | Reset demo | `pnpm db:seed --reset` · full local reset: `pnpm db:reset` (destroys local data) |
@@ -44,8 +44,8 @@ with min instances, or Coolify), not on serverless functions.
 ```bash
 docker build --target web \
   --build-arg NEXT_PUBLIC_SUPABASE_URL=... --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=... \
-  --build-arg NEXT_PUBLIC_APP_URL=https://app.example -t coppa-web .
-docker build --target worker -t coppa-worker .
+  --build-arg NEXT_PUBLIC_APP_URL=https://app.example -t coursefile-web .
+docker build --target worker -t coursefile-worker .
 docker-compose --profile app up -d     # local full stack (web + worker + redis), reads .env.local
 ```
 `NEXT_PUBLIC_*` values are inlined at build time; server secrets are runtime env only.

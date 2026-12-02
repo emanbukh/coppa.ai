@@ -18,12 +18,12 @@ describe("env", () => {
 
   it("defaults the model and effort, and keeps the API key optional", () => {
     const env = parseServerEnv(base);
-    expect(env.COPPA_AI_MODEL).toBe("claude-opus-5-5");
-    expect(env.COPPA_AI_EFFORT).toBe("medium");
+    expect(env.COURSEFILE_AI_MODEL).toBe("claude-opus-5-5");
+    expect(env.COURSEFILE_AI_EFFORT).toBe("medium");
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
   });
 
   it("rejects an invalid effort level", () => {
-    expect(() => parseServerEnv({ ...base, COPPA_AI_EFFORT: "extreme" })).toThrow(/COPPA_AI_EFFORT/);
+    expect(() => parseServerEnv({ ...base, COURSEFILE_AI_EFFORT: "extreme" })).toThrow(/COURSEFILE_AI_EFFORT/);
   });
 });

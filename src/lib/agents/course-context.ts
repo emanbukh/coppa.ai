@@ -9,7 +9,7 @@ export interface CourseContextData {
   attainmentSummary?: string | null;
 }
 
-/** Plain-text course context for agent prompts. Only facts stored in COPPA.ai — nothing inferred. */
+/** Plain-text course context for agent prompts. Only facts stored in coursefile.ai — nothing inferred. */
 export function formatCourseContext(c: CourseContextData): string {
   const lines = [
     `Course: ${c.code} — ${c.name}`,

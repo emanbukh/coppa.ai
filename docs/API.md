@@ -1,4 +1,4 @@
-# API — COPPA.ai
+# API — coursefile.ai
 
 All endpoints use the Supabase session cookie. Errors: `{ "error": { "code": string, "message": string } }`.
 
@@ -87,4 +87,4 @@ All Phase 1 actions return `{ ok: true, message? } | { ok: false, error }`, chec
 | `deleteKnowledgeSource` / `retryKnowledgeSource` | id | `knowledge.manage` |
 | `createCqiReport` | offeringId | `documents.create`; QA-review document pre-filled with attainment facts |
 | `deleteOffering` | offeringId | `documents.approve` roles |
-| `setLocale` | locale (`en`/`ms`) | Sets `coppa_locale` cookie |
+| `setLocale` | locale (`en`/`ms`) | Sets `coursefile_locale` cookie |

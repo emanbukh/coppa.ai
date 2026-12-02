@@ -1,4 +1,4 @@
--- COPPA.ai foundation schema
+-- coursefile.ai foundation schema
 -- Multi-tenant (institution-scoped) data model with Row Level Security on every table.
 -- See docs/DATABASE.md for the entity overview and docs/SECURITY.md for the RLS model.
 
@@ -191,7 +191,7 @@ create table public.clo_plo_mappings (
 create table public.academic_rulesets (
   id uuid primary key default gen_random_uuid(),
   institution_id uuid references public.institutions (id) on delete cascade,
-  key text not null,                 -- e.g. 'mqa-coppa'
+  key text not null,                 -- e.g. 'mqa-coursefile'
   version text not null,             -- semver
   status public.ruleset_status not null default 'draft_unverified',
   source_reference text not null,    -- citation of the authoritative source document

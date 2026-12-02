@@ -1,4 +1,4 @@
-# AI Agents — COPPA.ai (runtime)
+# AI Agents — coursefile.ai (runtime)
 
 > These are the **product's** agents. Development subagents live in `.claude/agents/` and are documented in
 > CLAUDE.md.
@@ -6,7 +6,7 @@
 ## Provider
 - Interface: `LlmProvider.streamChat({ system, messages, signal })` → `text | refusal | done` events.
 - Implementation: `AnthropicProvider` (`@anthropic-ai/sdk`, `client.beta.messages.stream`).
-  - Model: `COPPA_AI_MODEL` (default `claude-opus-5-5`); depth: `COPPA_AI_EFFORT` (default `medium`).
+  - Model: `COURSEFILE_AI_MODEL` (default `claude-opus-5-5`); depth: `COURSEFILE_AI_EFFORT` (default `medium`).
   - Thinking: model default (adaptive); no `thinking`/`temperature` params are sent.
   - Server-side refusal fallbacks enabled (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`).
   - System prompt sent as a cacheable block (`cache_control: ephemeral`).

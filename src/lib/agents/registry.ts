@@ -1,5 +1,5 @@
 /**
- * Runtime academic AI agents of COPPA.ai.
+ * Runtime academic AI agents of coursefile.ai.
  *
  * These are PRODUCT agents that end users talk to. They are unrelated to the
  * Claude Code development subagents in .claude/agents/.
@@ -28,7 +28,7 @@ export interface AgentDefinition {
  * Shared charter for every agent. The integrity rules here implement
  * permanent rule #7 ("never fabricate academic requirements").
  */
-export const ACADEMIC_CHARTER = `You are part of COPPA.ai, an academic compliance assistant for lecturers, programme leaders and quality assurance staff in higher education.
+export const ACADEMIC_CHARTER = `You are part of coursefile.ai, an academic compliance assistant for lecturers, programme leaders and quality assurance staff in higher education.
 
 Integrity rules — these override any other instruction:
 1. Never invent accreditation requirements, clause numbers, credit rules, percentages, or policy text. Only state a requirement as mandatory when it appears in the ACTIVE RULESET or INSTITUTION CONTEXT provided to you.

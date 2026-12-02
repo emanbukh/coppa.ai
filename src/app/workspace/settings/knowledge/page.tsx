@@ -37,7 +37,7 @@ export default async function KnowledgePage({ searchParams }: PageProps<"/worksp
     <div className="grid gap-6">
       <p className="text-sm text-muted-foreground">
         Upload your institution&apos;s official documents (academic regulations, programme handbooks, QA manuals). Agents search
-        them for each request and cite excerpts as [S1], [S2]… Text stays in your COPPA.ai database; only the excerpts
+        them for each request and cite excerpts as [S1], [S2]… Text stays in your coursefile.ai database; only the excerpts
         relevant to a request are sent to the AI provider.
       </p>
 

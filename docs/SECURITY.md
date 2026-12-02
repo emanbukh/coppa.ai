@@ -1,4 +1,4 @@
-# Security — COPPA.ai
+# Security — coursefile.ai
 
 ## Threat model (summary)
 | Threat | Mitigation | Evidence |

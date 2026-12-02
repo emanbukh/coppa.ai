@@ -75,7 +75,7 @@ export function DocumentEditor({
     injectCSS: false,
     editorProps: {
       attributes: {
-        class: "prose-coppa min-h-[50vh] px-5 py-4 focus:outline-none",
+        class: "prose-coursefile min-h-[50vh] px-5 py-4 focus:outline-none",
         "aria-label": "Document content",
       },
     },

@@ -23,7 +23,7 @@ if (!secret) {
 }
 const db = createClient<Database>(url, secret, { auth: { persistSession: false } });
 const SLUG = "demo-university";
-const PASSWORD = "coppa-demo-2026";
+const PASSWORD = "coursefile-demo-2026";
 const USERS = [
   { email: "owner@demo.local", name: "Dr Aisyah (Owner)", role: "owner" },
   { email: "qa@demo.local", name: "Encik Ravi (QA Officer)", role: "qa_officer" },

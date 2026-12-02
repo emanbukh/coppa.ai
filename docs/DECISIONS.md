@@ -1,4 +1,4 @@
-# Architecture Decision Records — COPPA.ai
+# Architecture Decision Records — coursefile.ai
 
 ## ADR-001 Next.js 16 App Router + pnpm (2026-12-01) — Accepted
 **Context:** Need SSR, server actions, streaming and route handlers in one TypeScript codebase.
@@ -24,7 +24,7 @@ session- and tenant-scoped. **Decision:** Disable; revisit for public/marketing 
 in Phase 4. **Consequences:** Simpler auth code (no Suspense-wrapping of every cookie read).
 
 ## ADR-005 Default model claude-opus-5-5, configurable (2026-12-01) — Accepted
-**Decision:** `COPPA_AI_MODEL` (default `claude-opus-5-5`), `COPPA_AI_EFFORT` (default `medium`). Server-side
+**Decision:** `COURSEFILE_AI_MODEL` (default `claude-opus-5-5`), `COURSEFILE_AI_EFFORT` (default `medium`). Server-side
 fallbacks enabled. **Consequences:** Cost/latency tuning per route is an eval-driven Phase 2 task.
 
 ## ADR-006 Deterministic JARVIS router in Phase 0 (2026-12-01) — Accepted
@@ -68,7 +68,7 @@ with a labelled retrieval set before and after adding embeddings.
 
 ## ADR-013 Review workflow enforced in the database (2026-12-01) — Accepted
 **Decision:** Document status and approval columns can only change inside SECURITY DEFINER workflow functions
-(guarded by a trigger and a transaction-local `coppa.workflow` setting). Separation of duties: the author and
+(guarded by a trigger and a transaction-local `coursefile.workflow` setting). Separation of duties: the author and
 the submitter cannot approve. Documents under review are locked; editing an approved document returns it to
 draft while keeping `approved_version` and the review history. **Consequences:** Any new status transition must
 be added as a workflow function with pgTAP tests.

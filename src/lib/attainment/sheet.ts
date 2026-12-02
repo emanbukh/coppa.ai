@@ -20,7 +20,7 @@ export function parseScore(value: unknown): number | null | "invalid" {
 }
 
 /**
- * Parse the COPPA.ai attainment template: header row = [label, CLO1, CLO2, …]; one row per student.
+ * Parse the coursefile.ai attainment template: header row = [label, CLO1, CLO2, …]; one row per student.
  * Student labels are ignored and never returned (privacy: only aggregates leave this function).
  */
 export function parseAttainmentRows(rows: unknown[][], courseClos: string[]): ParsedSheet {

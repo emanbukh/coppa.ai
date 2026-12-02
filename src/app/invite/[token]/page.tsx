@@ -20,7 +20,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
           <CardTitle>
             <h1 className="text-xl">You have been invited</h1>
           </CardTitle>
-          <CardDescription>Join your colleagues&apos; COPPA.ai workspace.</CardDescription>
+          <CardDescription>Join your colleagues&apos; coursefile.ai workspace.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">
           {user ? (

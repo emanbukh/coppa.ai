@@ -1,4 +1,4 @@
-# Product Requirements — COPPA.ai
+# Product Requirements — coursefile.ai
 
 **Tagline:** AI Academic Compliance System · **Status:** Phase 0 (Foundation) complete — see PROGRESS.md
 

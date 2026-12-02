@@ -11,7 +11,7 @@ returns trigger
 language plpgsql set search_path = ''
 as $$
 begin
-  if coalesce(current_setting('coppa.workflow', true), '') = 'on' then
+  if coalesce(current_setting('coursefile.workflow', true), '') = 'on' then
     return new;
   end if;
   if tg_op = 'INSERT' then
@@ -56,12 +56,12 @@ begin
     raise exception 'A newer version was saved concurrently (expected v%). Reload before saving.', d.current_version + 1
       using errcode = '40001';
   end if;
-  perform set_config('coppa.workflow', 'on', true);
+  perform set_config('coursefile.workflow', 'on', true);
   update public.documents
   set current_version = new.version,
       status = case when d.status = 'approved' then 'draft'::public.record_status else d.status end
   where id = new.document_id;
-  perform set_config('coppa.workflow', 'off', true);
+  perform set_config('coursefile.workflow', 'off', true);
   return new;
 end;
 $$;
@@ -101,7 +101,7 @@ begin
   if p_decision = 'changes_requested' and note is null then
     raise exception 'Explain the changes you are requesting.' using errcode = 'P0001';
   end if;
-  perform set_config('coppa.workflow', 'on', true);
+  perform set_config('coursefile.workflow', 'on', true);
   if p_decision = 'approved' then
     update public.documents
     set status = 'approved', approved_version = p_version, approved_by = auth.uid(), approved_at = now()
@@ -109,7 +109,7 @@ begin
   else
     update public.documents set status = 'draft' where id = p_doc;
   end if;
-  perform set_config('coppa.workflow', 'off', true);
+  perform set_config('coursefile.workflow', 'off', true);
   insert into public.document_reviews (institution_id, document_id, version, actor_id, decision, comment)
   values (d.institution_id, d.id, p_version, auth.uid(), p_decision, note);
 end;

@@ -1,6 +1,6 @@
-# COPPA.ai — Permanent Project Instructions
+# coursefile.ai — Permanent Project Instructions
 
-COPPA.ai ("AI Academic Compliance System") is a multi-tenant, multi-agent AI SaaS for academicians,
+coursefile.ai ("AI Academic Compliance System") is a multi-tenant, multi-agent AI SaaS for academicians,
 programme leaders and QA departments. Read `docs/BLUEPRINT.md` first, then the doc relevant to your task.
 
 @AGENTS.md
@@ -49,7 +49,7 @@ Zod 4 · BullMQ + ioredis · Tiptap 3 · ExcelJS · docx · Vitest 5 · Playwrig
 - Server-only modules import `"server-only"`. Client components are leaf components marked `"use client"`.
 - Route handlers return `{ error: { code, message } }` via `src/lib/http/errors.ts`.
 - Next.js 16 APIs differ from older versions: read `node_modules/next/dist/docs/` before using an unfamiliar API.
-- AI calls go through `getLlmProvider()` only; default model `claude-opus-5-5`, configurable via env.
+- AI calls go through `getLlmProvider()` only; default model `claude-opus-5-5`, configurable via env (`COURSEFILE_AI_MODEL`).
 - Runtime academic agents (JARVIS, JEBAT, …) live in `src/lib/agents/` — they are product features and are
   unrelated to the Claude Code development subagents in `.claude/agents/`.
 

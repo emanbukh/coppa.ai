@@ -5,7 +5,7 @@ import { Monitor, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export type ThemeChoice = "system" | "light" | "dark";
-const KEY = "coppa-theme";
+const KEY = "coursefile-theme";
 
 /** Runs before paint (inline in <head>) to avoid a flash of the wrong theme. Must stay dependency-free. */
 export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("${KEY}");var d=t==="dark"||((!t||t==="system")&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;

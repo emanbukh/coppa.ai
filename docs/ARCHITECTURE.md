@@ -1,4 +1,4 @@
-# Architecture — COPPA.ai
+# Architecture — coursefile.ai
 
 ## 1. System context
 ```
@@ -26,7 +26,7 @@
 - Tenant = `institutions` row. Membership = `memberships(institution_id, user_id, role)`.
 - Every tenant table carries `institution_id`; policies use `is_member()` / `has_role()` (SECURITY DEFINER,
   `search_path=''`) to avoid recursive RLS.
-- Active institution is chosen via an httpOnly cookie (`coppa_institution`), always re-validated against the
+- Active institution is chosen via an httpOnly cookie (`coursefile_institution`), always re-validated against the
   user's memberships server-side.
 - Storage objects live under `<institution_id>/…`; storage policies check the first path segment.
 

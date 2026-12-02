@@ -1,4 +1,4 @@
-# Blueprint — COPPA.ai
+# Blueprint — coursefile.ai
 
 One-page orientation. Details live in the linked documents.
 

@@ -1,4 +1,4 @@
-# Database — COPPA.ai
+# Database — coursefile.ai
 
 Supabase Postgres 17 · extensions: `pgcrypto`, `vector` (schema `extensions`).
 Migrations: `20261201000000_foundation.sql`, `20261201020000_phase1_team_rulesets.sql`,

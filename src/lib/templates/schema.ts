@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Document templates are structural: which sections a document has, guidance
  * for each, and the columns of any table. A table may declare a `purpose`,
- * which lets COPPA.ai run the matching validator on the document's contents.
+ * which lets coursefile.ai run the matching validator on the document's contents.
  *
  * Templates never encode regulator requirements on their own — an institution
  * adapts a template to its official form, cites the source, and a QA officer
@@ -66,7 +66,7 @@ export type TemplateDefinition = z.infer<typeof templateDefinitionSchema>;
 export type TemplateSection = z.infer<typeof sectionSchema>;
 
 export const STARTER_SOURCE =
-  "COPPA.ai structural starter — not an official regulator or institutional form. Adapt it to your institution's official template, cite that source, and have a QA officer verify it.";
+  "coursefile.ai structural starter — not an official regulator or institutional form. Adapt it to your institution's official template, cite that source, and have a QA officer verify it.";
 
 /**
  * Platform starters (seeded as global, draft_unverified templates).

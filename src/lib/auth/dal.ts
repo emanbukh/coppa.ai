@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { can, isRole, type Permission, type Role } from "@/lib/rbac/roles";
 
-export const ACTIVE_INSTITUTION_COOKIE = "coppa_institution";
+export const ACTIVE_INSTITUTION_COOKIE = "coursefile_institution";
 
 export interface SessionUser {
   id: string;

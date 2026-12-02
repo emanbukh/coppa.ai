@@ -1,4 +1,4 @@
-# UI / UX — COPPA.ai
+# UI / UX — coursefile.ai
 
 ## Principles
 Calm, premium, academic. Content first; chrome recedes. Every control does something; every state is designed.
@@ -12,7 +12,7 @@ Calm, premium, academic. Content first; chrome recedes. Every control does somet
 | `--muted-foreground` | slate | Secondary text |
 | `--radius` | 0.75rem | Cards/inputs (`rounded-xl/2xl` for cards) |
 Dark values are defined under `.dark`. **Theme toggle** (system → light → dark) in the sidebar and landing header;
-choice in `localStorage` (`coppa-theme`), applied before first paint by a constant inline script; works when storage
+choice in `localStorage` (`coursefile-theme`), applied before first paint by a constant inline script; works when storage
 is blocked. Fonts: Geist Sans / Geist Mono.
 
 ## Components
@@ -44,7 +44,7 @@ Labels on all inputs (visible or `sr-only`) · icon buttons have `aria-label` ·
 at 375 px (e2e-tested on Pixel 7 for public pages).
 
 ## Language (Phase 4)
-English and **Bahasa Melayu** via `coppa_locale` cookie and `LocaleSwitch`; `<html lang>` follows the locale.
+English and **Bahasa Melayu** via `coursefile_locale` cookie and `LocaleSwitch`; `<html lang>` follows the locale.
 Dictionary `src/lib/i18n/dictionaries.ts` — Malay is type-checked for completeness against English.
 **Coverage:** landing, sign-in/sign-up, onboarding, sidebar navigation, settings tabs, dashboard, theme control.
 **Not yet translated:** curriculum, documents, editor, review, knowledge, rulesets/templates/members/audit pages,

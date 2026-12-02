@@ -3,7 +3,7 @@ import { ACADEMIC_CHARTER, AGENT_IDS, buildSystemPrompt, getAgent, isAgentId, li
 import { routeRequest } from "@/lib/agents/router";
 
 describe("agent registry", () => {
-  it("defines exactly the seven COPPA.ai agents", () => {
+  it("defines exactly the seven coursefile.ai agents", () => {
     expect(AGENT_IDS).toEqual(["jarvis", "jebat", "kasturi", "lekir", "bendahara", "lekiu", "tuah"]);
     expect(listAgents().map((a) => a.codename)).toEqual(["JARVIS", "JEBAT", "KASTURI", "LEKIR", "BENDAHARA", "LEKIU", "TUAH"]);
   });

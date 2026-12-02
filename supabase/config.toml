@@ -2,7 +2,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "coppa-ai"
+project_id = "coursefile-ai"
 
 [api]
 enabled = true
@@ -206,7 +206,7 @@ anonymous_users = 30
 token_refresh = 150
 # Number of sign up and sign-in requests that can be made in a 5 minute interval per IP address (excludes anonymous users).
 # Local: every request reaches GoTrue from the Next.js server IP, so per-IP limits would be shared by all
-# users (P5-M2). COPPA.ai enforces its own per-user/email limits; production must forward client IPs or raise these.
+# users (P5-M2). coursefile.ai enforces its own per-user/email limits; production must forward client IPs or raise these.
 sign_in_sign_ups = 300
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
 token_verifications = 300
