@@ -8,7 +8,8 @@ import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { randomUUID } from "node:crypto";
 import { downloadMedia, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
-import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, parseLlmJson } from "./docx-generator";
+import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, parseLlmJson, flattenForTemplate } from "./docx-generator";
+
 import { log } from "@/lib/log";
 
 const HISTORY_LIMIT = 30;
@@ -155,10 +156,14 @@ export async function handleWhatsAppMessage(
             links.push(`${task.label}: (JSON parse failed)`); continue;
           }
 
+          // Flatten nested JSON into flat keys for template placeholders.
+          const flatData = flattenForTemplate(jsonData);
+          log.info("whatsapp.template_data", { agent: task.agentId, keys: Object.keys(flatData).length });
+
           // Fill DOCX template.
           let docxBuffer: Buffer;
           try {
-            docxBuffer = await generateDocxFromTemplate(join(templateDir, task.template), jsonData);
+            docxBuffer = await generateDocxFromTemplate(join(templateDir, task.template), flatData);
           } catch (templateErr) {
             log.error("whatsapp.template_fill_failed", { err: templateErr, agent: task.agentId });
             links.push(`${task.label}: (template error)`); continue;

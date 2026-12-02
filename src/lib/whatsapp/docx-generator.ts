@@ -1,59 +1,10 @@
 /**
  * Template-based DOCX document generation using docxtemplater.
- *
- * Instead of rendering LLM markdown output with pdfkit (unreliable formatting),
- * this module:
- * 1. Asks the LLM to output structured JSON data
- * 2. Fills IUC DOCX templates with that data using docxtemplater
- * 3. Returns the filled DOCX as a Buffer
- *
- * Each document type has its own DOCX template with {placeholders}.
+ * LLM outputs flat JSON with keys matching template {placeholders}.
+ * docxtemplater fills the DOCX template with the data.
  */
 import { readFileSync } from "node:fs";
 
-interface CourseData {
-  courseCode: string;
-  courseTitle: string;
-  creditValue: number;
-  prerequisite: string;
-  programme: string;
-  synopsis: string;
-  academicStaff: string[];
-  semester: string;
-  yearOffered: string;
-  clos: Array<{
-    id: string;
-    statement: string;
-    bloom: string;
-    domain: string;
-    mappedPlo: string;
-    teachingMethods: string;
-    assessmentMethods: string;
-  }>;
-  weeklyPlan: Array<{
-    week: number;
-    topic: string;
-    clo: string;
-    teachingActivities: string;
-    studentPreparation: string;
-    assessmentMilestone: string;
-  }>;
-  assessments: Array<{
-    name: string;
-    weight: number;
-    submission: string;
-    mappedClo: string;
-    mode: string;
-  }>;
-  transferableSkills: string[];
-  references: string;
-  specialRequirements: string;
-}
-
-/**
- * Generate a DOCX document from a template and structured data.
- * Uses docxtemplater to fill placeholders.
- */
 export async function generateDocxFromTemplate(
   templatePath: string,
   data: Record<string, unknown>,
@@ -70,202 +21,202 @@ export async function generateDocxFromTemplate(
   });
 
   doc.render(data);
-
   return Buffer.from(doc.getZip().generate({ type: "nodebuffer" }));
 }
 
-/**
- * Convert a DOCX buffer to PDF using LibreOffice.
- * Returns the PDF buffer, or null if LibreOffice is not available.
- */
 export async function convertDocxToPdf(docxBuffer: Buffer): Promise<Buffer | null> {
   try {
     const { convert } = await import("libreoffice-convert");
     const { promisify } = await import("node:util");
     const convertAsync = promisify(convert);
-    const pdf = await convertAsync(docxBuffer, ".pdf", undefined);
-    return Buffer.from(pdf);
+    return Buffer.from(await convertAsync(docxBuffer, ".pdf", undefined));
   } catch {
-    return null; // LibreOffice not available
+    return null;
   }
 }
 
 /**
- * Build the JSON prompt instruction for each document type.
- * This tells the LLM to output structured JSON instead of free text.
+ * Flatten nested LLM JSON into flat keys for templates.
+ * Also maps common LLM field names to template field names.
  */
-export function getJsonPromptForDocType(docType: string, courseData?: Partial<CourseData>): string {
-  const base = courseData ? `\nKnown course data: ${JSON.stringify(courseData)}` : "";
+export function flattenForTemplate(data: Record<string, unknown>): Record<string, string> {
+  const flat: Record<string, string> = {};
+
+  for (const [key, value] of Object.entries(data)) {
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      flat[key] = String(value);
+    } else if (Array.isArray(value)) {
+      // Arrays: flatten each item with index-based keys
+      for (let i = 0; i < value.length; i++) {
+        const item = value[i];
+        if (typeof item === "object" && item !== null) {
+          for (const [sk, sv] of Object.entries(item as Record<string, unknown>)) {
+            flat[`${key}${i + 1}_${sk}`] = String(sv ?? "");
+          }
+        } else {
+          flat[`${key}${i + 1}`] = String(item ?? "");
+        }
+      }
+    } else if (typeof value === "object" && value !== null) {
+      for (const [sk, sv] of Object.entries(value as Record<string, unknown>)) {
+        flat[`${key}_${sk}`] = String(sv ?? "");
+        flat[sk] = String(sv ?? "");
+      }
+    }
+  }
+
+  return flat;
+}
+
+/**
+ * Build JSON prompt for each document type. Keys MUST match template {placeholders} exactly.
+ */
+export function getJsonPromptForDocType(docType: string): string {
+  const instruction = "You MUST respond with ONLY a valid JSON object. No explanation, no markdown, no code blocks. Just the JSON.";
 
   switch (docType) {
     case "table4":
-      return `You MUST respond with ONLY a valid JSON object. The JSON must have this exact structure with ALL fields filled from the uploaded document:
+      return `${instruction} Use these EXACT keys:
 {
-  "courseName": "string", "courseCode": "string", "classification": "Major (core) or Compulsory etc",
-  "synopsis": "paragraph string",
-  "staff1": "name", "staff2": "name or empty", "staff3": "name or empty",
-  "semester": "1 or 2 or 3", "yearOffered": "1-8",
-  "creditValue": "number as string", "prerequisite": "string or None",
-  "clo1_id": "CLO1", "clo1_statement": "full statement with (TaxonomyCode, PLO#)", "clo1_plo": "PLO1", "clo1_teaching": "Lecture, Tutorial", "clo1_assessment": "Assignment, Final Assessment",
-  "clo2_id": "CLO2", "clo2_statement": "...", "clo2_plo": "PLO#", "clo2_teaching": "...", "clo2_assessment": "...",
-  "clo3_id": "CLO3", "clo3_statement": "...", "clo3_plo": "PLO#", "clo3_teaching": "...", "clo3_assessment": "...",
-  "clo4_id": "CLO4", "clo4_statement": "...", "clo4_plo": "PLO#", "clo4_teaching": "...", "clo4_assessment": "...",
-  "cloPloMatrix": "Text description of CLO-PLO mapping matrix",
-  "skill1": "Leadership, Autonomy and Responsibility", "skill2": "Cognitive skills", "skill3": "Interpersonal skills",
-  "sltDistribution": "Text summary of SLT distribution",
-  "specialRequirements": "string or None", "references": "string", "additionalInfo": "string or None",
-  "findings": "Compliance findings summary"
-}
-Extract ALL data from the uploaded Table 4 document. Improve any weak CLOs with measurable verbs.${base}`;
-
-    case "teaching_notes":
-      return `You MUST respond with ONLY a valid JSON object. The JSON must have this exact structure for 14 weekly teaching notes:
-{
-  "courseCode": "string", "courseTitle": "string",
-  "week1_title": "Topic title", "week1_objectives": "bullet points of learning objectives",
-  "week1_concepts": "key concepts and theories", "week1_activities": "teaching activities description",
-  "week1_questions": "discussion questions", "week1_references": "references for this topic",
-  "week2_title": "...", "week2_objectives": "...", "week2_concepts": "...", "week2_activities": "...", "week2_questions": "...", "week2_references": "...",
-  "week3_title": "...", "week3_objectives": "...", "week3_concepts": "...", "week3_activities": "...", "week3_questions": "...", "week3_references": "...",
-  "week4_title": "...", "week4_objectives": "...", "week4_concepts": "...", "week4_activities": "...", "week4_questions": "...", "week4_references": "...",
-  "week5_title": "...", "week5_objectives": "...", "week5_concepts": "...", "week5_activities": "...", "week5_questions": "...", "week5_references": "...",
-  "week6_title": "...", "week6_objectives": "...", "week6_concepts": "...", "week6_activities": "...", "week6_questions": "...", "week6_references": "...",
-  "week7_title": "...", "week7_objectives": "...", "week7_concepts": "...", "week7_activities": "...", "week7_questions": "...", "week7_references": "...",
-  "week8_title": "...", "week8_objectives": "...", "week8_concepts": "...", "week8_activities": "...", "week8_questions": "...", "week8_references": "...",
-  "week9_title": "...", "week9_objectives": "...", "week9_concepts": "...", "week9_activities": "...", "week9_questions": "...", "week9_references": "...",
-  "week10_title": "...", "week10_objectives": "...", "week10_concepts": "...", "week10_activities": "...", "week10_questions": "...", "week10_references": "...",
-  "week11_title": "...", "week11_objectives": "...", "week11_concepts": "...", "week11_activities": "...", "week11_questions": "...", "week11_references": "...",
-  "week12_title": "...", "week12_objectives": "...", "week12_concepts": "...", "week12_activities": "...", "week12_questions": "...", "week12_references": "...",
-  "week13_title": "...", "week13_objectives": "...", "week13_concepts": "...", "week13_activities": "...", "week13_questions": "...", "week13_references": "...",
-  "week14_title": "...", "week14_objectives": "...", "week14_concepts": "...", "week14_activities": "...", "week14_questions": "...", "week14_references": "..."
-}
-Generate detailed teaching notes for all 14 weeks based on the Table 4 topics. Include real academic references.${base}`;
+  "courseName":"string","courseCode":"string","classification":"Major (core)","synopsis":"paragraph",
+  "staff1":"name","staff2":"name or empty","staff3":"name or empty",
+  "semester":"1","yearOffered":"2","creditValue":"6","prerequisite":"None",
+  "clo1_id":"CLO1","clo1_statement":"full statement (TaxonomyCode, PLO#)","clo1_plo":"PLO1","clo1_teaching":"Lecture, Tutorial","clo1_assessment":"Assignment",
+  "clo2_id":"CLO2","clo2_statement":"...","clo2_plo":"PLO#","clo2_teaching":"...","clo2_assessment":"...",
+  "clo3_id":"CLO3","clo3_statement":"...","clo3_plo":"PLO#","clo3_teaching":"...","clo3_assessment":"...",
+  "clo4_id":"CLO4","clo4_statement":"...","clo4_plo":"PLO#","clo4_teaching":"...","clo4_assessment":"...",
+  "cloPloMatrix":"CLO1→PLO1, CLO2→PLO8...","skill1":"Communication Skills","skill2":"...","skill3":"...",
+  "sltDistribution":"Total SLT summary","specialRequirements":"string","references":"string","additionalInfo":"string",
+  "findings":"Compliance findings summary"
+}`;
 
     case "lesson_plan":
-      return `You MUST respond with ONLY a valid JSON object (no explanation, no markdown, no code blocks). The JSON must have this exact structure:
+      return `${instruction} Use these EXACT keys (all 14 weeks + 5 assessments + 5 briefs):
 {
-  "courseCode": "string",
-  "courseTitle": "string",
-  "creditValue": number,
-  "prerequisite": "string or None",
-  "synopsis": "paragraph string",
-  "clos": [
-    {"id": "CLO1", "statement": "string with (TaxonomyCode, PLO#)", "mappedPlo": "PLO1", "teachingMethods": "string", "assessmentMethods": "string"}
-  ],
-  "weeklyPlan": [
-    {"week": 1, "topic": "Topic and subtopics", "clo": "1.0", "teachingActivities": "Interactive lecture; guided discussion...", "studentPreparation": "Read assigned materials...", "assessmentMilestone": "Assessment briefing or empty string"}
-  ],
-  "assessments": [
-    {"name": "Assignment", "weight": 20, "submission": "Week 5", "mappedClo": "CLO1, CLO2", "mode": "Individual written submission"}
-  ]
+  "courseCode":"string","courseTitle":"string","creditValue":"3","prerequisite":"None","synopsis":"paragraph",
+  "clo1_id":"CLO1","clo1_statement":"statement (C4,PLO1)","clo1_plo":"PLO1","clo1_methods":"Lecture, Tutorial; Assignment",
+  "clo2_id":"CLO2","clo2_statement":"...","clo2_plo":"PLO#","clo2_methods":"...",
+  "clo3_id":"CLO3","clo3_statement":"...","clo3_plo":"PLO#","clo3_methods":"...",
+  "clo4_id":"CLO4","clo4_statement":"...","clo4_plo":"PLO#","clo4_methods":"...",
+  "week1_topic":"Topic and subtopics","week1_clo":"1.0","week1_activities":"Interactive lecture; guided discussion","week1_preparation":"Read assigned materials","week1_milestone":"Assessment briefing",
+  "week2_topic":"...","week2_clo":"1.0","week2_activities":"...","week2_preparation":"...","week2_milestone":"",
+  ... (continue for week3 through week14)
+  "assess1_name":"Assignment","assess1_weight":"20%","assess1_submission":"Week 5","assess1_clo":"CLO1, CLO2","assess1_mode":"Individual written",
+  "assess2_name":"Presentation","assess2_weight":"20%","assess2_submission":"Week 8","assess2_clo":"CLO1","assess2_mode":"Oral",
+  "assess3_name":"Case Study","assess3_weight":"20%","assess3_submission":"Week 11","assess3_clo":"CLO3, CLO4","assess3_mode":"Written",
+  "assess4_name":"Final Assessment","assess4_weight":"40%","assess4_submission":"Week 14","assess4_clo":"CLO2,CLO3,CLO4","assess4_mode":"Written",
+  "assess5_name":"","assess5_weight":"","assess5_submission":"","assess5_clo":"","assess5_mode":"",
+  "brief1_course":"CODE - Title","brief1_assessment":"Assignment","brief1_weighting":"20%","brief1_submission":"Week 5","brief1_clo":"CLO1,CLO2","brief1_mode":"Individual",
+  "brief1_purpose":"paragraph","brief1_requirements":"word count, format, referencing","brief1_evidence":"what evidence",
+  "brief1_rubric1_criterion":"Understanding","brief1_rubric1_weight":"25%","brief1_rubric1_excellent":"Comprehensive","brief1_rubric1_good":"Accurate","brief1_rubric1_satisfactory":"Adequate","brief1_rubric1_weak":"Limited",
+  "brief1_rubric2_criterion":"Application","brief1_rubric2_weight":"25%","brief1_rubric2_excellent":"...","brief1_rubric2_good":"...","brief1_rubric2_satisfactory":"...","brief1_rubric2_weak":"...",
+  "brief1_rubric3_criterion":"Evidence","brief1_rubric3_weight":"25%","brief1_rubric3_excellent":"...","brief1_rubric3_good":"...","brief1_rubric3_satisfactory":"...","brief1_rubric3_weak":"...",
+  ... (brief2 through brief5 same pattern)
 }
-Generate a COMPLETE 14-week lesson plan following IUC MBA standards. assessments must total 100% (60% continuous + 40% final).${base}`;
+Generate ALL 14 weeks, 4-5 assessments (60% continuous + 40% final), and assessment briefs with rubrics.`;
 
-    case "cap":
-      return `You MUST respond with ONLY a valid JSON object. The JSON must have this structure:
+    case "teaching_notes":
+      return `${instruction} Use these EXACT keys for 14 weeks:
 {
-  "courseCode": "string",
-  "courseTitle": "string",
-  "creditValue": number,
-  "programme": "Master of Business Administration",
-  "clos": [
-    {"id": "CLO1", "statement": "string", "bloom": "C4", "domain": "Cognitive", "mappedPlo": "PLO1"}
-  ],
-  "assessments": [
-    {"code": "A1", "component": "Individual Assignment", "weight": 20, "mappedClo": "CLO1, CLO2", "submissionWeek": "Week 5", "mode": "Individual written", "description": "string"}
-  ],
-  "rubrics": [
-    {"assessment": "A1", "criteria": [
-      {"name": "Understanding of the issue", "weight": 15, "excellent": "Comprehensive, accurate...", "good": "Accurate and well-developed...", "satisfactory": "Adequate understanding...", "weak": "Limited, inaccurate..."}
-    ]}
-  ]
+  "courseCode":"string","courseTitle":"string",
+  "week1_title":"Topic","week1_objectives":"Learning objectives","week1_concepts":"Key concepts","week1_activities":"Activities","week1_questions":"Discussion questions","week1_references":"References",
+  "week2_title":"...","week2_objectives":"...","week2_concepts":"...","week2_activities":"...","week2_questions":"...","week2_references":"...",
+  ... (continue for week3 through week14)
 }
-Generate a COMPLETE Course Assessment Plan following IUC CAP standards.${base}`;
-
-    case "cqi":
-      return `You MUST respond with ONLY a valid JSON object. The JSON must have this structure:
-{
-  "courseCode": "string",
-  "courseTitle": "string",
-  "assessmentStructure": "A1 20% | A2 20% | A2P 20% | A3 40%",
-  "cohortSize": number,
-  "classMean": number,
-  "passRate": number,
-  "closAttained": number,
-  "cloMapping": [
-    {"clo": "CLO1", "statement": "string", "plo": "PLO1", "coverage": "32%", "interpretation": "Strong emphasis"}
-  ],
-  "studentPerformance": [
-    {"student": "Student 1", "a1": 18, "a2": 16, "a2p": 16, "a3": 32, "total": 82, "band": "Excellent"}
-  ],
-  "cloAttainment": [
-    {"clo": "CLO1", "plo": "PLO1", "classAttainment": "80.94%", "benchmark": "65%", "status": "Attained", "interpretation": "string"}
-  ],
-  "cqiActions": [
-    {"finding": "string", "action": "string", "evidence": "string", "review": "string"}
-  ]
-}
-Generate based on the uploaded Table 4 data. Use realistic sample data for student scores.${base}`;
+Generate detailed teaching notes for ALL 14 weeks with real academic references.`;
 
     case "jsu":
-      return `You MUST respond with ONLY a valid JSON object. The JSON must have this structure:
+      return `${instruction} Use these EXACT keys:
 {
-  "courseCode": "string",
-  "courseTitle": "string",
-  "totalMarks": 100,
-  "cloMapping": [
-    {"clo": "CLO1", "statement": "string", "bloom": "C4 (Cognitive)", "plo": "PLO1", "lessonCoverage": "Weeks 1-3: Topic names"}
-  ],
-  "assessmentFramework": [
-    {"code": "A1", "component": "Individual Assignment", "weight": 20, "rawBasis": 20, "items": 5, "allocation": "Stated: 4, 4, 4, 4, 4"}
-  ],
-  "assessmentMapping": [
-    {"code": "A1", "items": [
-      {"item": 1, "marks": 4, "primaryClo": "CLO1", "topic": "Topic name"}
-    ]}
-  ],
-  "keyFindings": ["string bullet point"]
+  "courseCode":"string","courseTitle":"string","executiveSummary":"paragraph","keyFindings":"bullet points",
+  "clo1_id":"CLO1","clo1_statement":"statement","clo1_bloom":"C4 (Cognitive)","clo1_plo":"PLO1","clo1_coverage":"Weeks 1-3: Topics",
+  "clo2_id":"CLO2","clo2_statement":"...","clo2_bloom":"...","clo2_plo":"PLO#","clo2_coverage":"...",
+  "clo3_id":"CLO3","clo3_statement":"...","clo3_bloom":"...","clo3_plo":"PLO#","clo3_coverage":"...",
+  "clo4_id":"CLO4","clo4_statement":"...","clo4_bloom":"...","clo4_plo":"PLO#","clo4_coverage":"...",
+  "cloInterpretation":"paragraph interpreting the mapping",
+  "assess1_code":"A1","assess1_component":"Assignment","assess1_weight":"20","assess1_basis":"20","assess1_items":"5","assess1_allocation":"4 marks each",
+  "assess2_code":"A2","assess2_component":"Case Study","assess2_weight":"20","assess2_basis":"20","assess2_items":"4","assess2_allocation":"5 marks each",
+  "assess3_code":"A2P","assess3_component":"Presentation","assess3_weight":"20","assess3_basis":"20","assess3_items":"5","assess3_allocation":"4 marks each",
+  "assess4_code":"A3","assess4_component":"Final Assessment","assess4_weight":"40","assess4_basis":"40","assess4_items":"8","assess4_allocation":"5 marks each",
+  "coverageAnalysis":"paragraph on CLO coverage percentages",
+  "a1_mapping":"A1 maps CLO1 (12 marks) and CLO2 (8 marks).",
+  "a2_mapping":"A2 maps CLO3 and CLO4.","a2p_mapping":"A2P maps CLO1.","a3_mapping":"A3 maps CLO2, CLO3, CLO4.",
+  "conclusion":"summary paragraph","sourceDocuments":"list of source documents"
+}`;
+
+    case "cap":
+      return `${instruction} Use these EXACT keys (the CAP template only has 3 replaceable fields — the rest is pre-formatted):
+{
+  "courseCode":"string","courseTitle":"string","courseTitleProper":"Title Case string"
 }
-Generate a COMPLETE JSU and CLO-PLO Analysis following IUC standards.${base}`;
+Just provide the course code, title, and proper-case title. The CAP template already has the full IUC structure.`;
 
     case "teaching_activities":
-      return `You MUST respond with ONLY a valid JSON object. The JSON must have this structure:
+      return `${instruction} Use these EXACT keys:
 {
-  "courseCode": "string",
-  "courseTitle": "string",
-  "creditValue": number,
-  "proposalSummary": "paragraph string",
-  "designPriorities": ["string", "string", "string", "string"],
-  "anticipatedBenefits": {"studentEngagement": "string", "learningEvidence": "string", "assessmentReadiness": "string"},
-  "cloActivityImplication": [
-    {"clo": "CLO1", "outcome": "string", "mappedPlo": "PLO1", "activityImplication": "string"}
-  ],
-  "gapAnalysis": [
-    {"area": "Weekly activities", "observation": "string", "recommendedImprovement": "string"}
-  ],
-  "weeklyActivities": [
-    {"week": 1, "topic": "string", "clo": "CLO1", "activityAndMethod": "Named activity with 2-3 sentence description", "expectedEvidence": "Specific deliverable", "suggestedTool": "Canvas/slides"}
-  ]
+  "courseCode":"string","courseTitle":"string","creditValue":"3","programme":"Master of Business Administration (MBA)",
+  "proposalPurpose":"To propose active learning activities","proposalOverview":"paragraph","proposalSummary":"paragraph",
+  "priority1":"Authentic workplace challenges","priority2":"Direct CLO-assessment alignment","priority3":"Ethical practice","priority4":"Progressive workflow",
+  "benefitEngagement":"description","benefitEvidence":"description","benefitReadiness":"description",
+  "rationale":"paragraph",
+  "rationale_clo1_id":"CLO1","rationale_clo1_outcome":"statement","rationale_clo1_plo":"PLO1","rationale_clo1_implication":"what students do",
+  "rationale_clo2_id":"CLO2","rationale_clo2_outcome":"...","rationale_clo2_plo":"PLO#","rationale_clo2_implication":"...",
+  "rationale_clo3_id":"CLO3","rationale_clo3_outcome":"...","rationale_clo3_plo":"PLO#","rationale_clo3_implication":"...",
+  "rationale_clo4_id":"CLO4","rationale_clo4_outcome":"...","rationale_clo4_plo":"PLO#","rationale_clo4_implication":"...",
+  "gap1_area":"Weekly activities","gap1_observation":"observation","gap1_improvement":"recommendation",
+  "gap2_area":"Theory-to-practice","gap2_observation":"...","gap2_improvement":"...",
+  "gap3_area":"Assessment progression","gap3_observation":"...","gap3_improvement":"...",
+  "gap4_area":"Ethical evidence","gap4_observation":"...","gap4_improvement":"...",
+  "gap5_area":"Leadership evidence","gap5_observation":"...","gap5_improvement":"...",
+  "activityMatrix":"1. Diagnose | 2. Apply | 3. Exercise | 4. Recommend","classStructure":"20-30-50-20 format",
+  "wa1_topic":"Week 1 topic/CLO","wa1_activity":"Named activity with description","wa1_evidence":"Specific deliverable","wa1_tool":"Canvas/slides",
+  "wa2_topic":"...","wa2_activity":"...","wa2_evidence":"...","wa2_tool":"...",
+  ... (continue wa3 through wa14)
 }
-Generate a COMPLETE Teaching Activities Proposal following IUC standards for 14 weeks.${base}`;
+Generate for ALL 14 weeks with specific named activities.`;
+
+    case "cqi":
+      return `${instruction} Use these EXACT keys:
+{
+  "courseCode":"string","courseTitle":"string",
+  "assessmentStructure":"A1 20% | A2 20% | A2P 20% | A3 40%","cohortSize":"25","reportingBasis":"Approved CLO-PLO mapping",
+  "cqiBenchmark":"65% CLO attainment; 75% criterion threshold","reportDate":"2 December 2026",
+  "classMean":"78.5%","passRate":"96%","closAttained":"4","studentCount":"25","cqiPriorities":"paragraph",
+  "cqi_clo1_id":"CLO1","cqi_clo1_statement":"statement","cqi_clo1_plo":"PLO1","cqi_clo1_coverage":"32%","cqi_clo1_interpretation":"Strong",
+  "cqi_clo2_id":"CLO2","cqi_clo2_statement":"...","cqi_clo2_plo":"PLO#","cqi_clo2_coverage":"...","cqi_clo2_interpretation":"...",
+  "cqi_clo3_id":"CLO3","cqi_clo3_statement":"...","cqi_clo3_plo":"PLO#","cqi_clo3_coverage":"...","cqi_clo3_interpretation":"...",
+  "cqi_clo4_id":"CLO4","cqi_clo4_statement":"...","cqi_clo4_plo":"PLO#","cqi_clo4_coverage":"...","cqi_clo4_interpretation":"...",
+  "student1_name":"Student 1","student1_a1":"18","student1_a2":"16","student1_a2p":"16","student1_a3":"32","student1_total":"82","student1_band":"Excellent",
+  "student2_name":"Student 2","student2_a1":"...","student2_a2":"...","student2_a2p":"...","student2_a3":"...","student2_total":"...","student2_band":"...",
+  "student3_name":"...","student3_a1":"...","student3_a2":"...","student3_a2p":"...","student3_a3":"...","student3_total":"...","student3_band":"...",
+  "student4_name":"...","student4_a1":"...","student4_a2":"...","student4_a2p":"...","student4_a3":"...","student4_total":"...","student4_band":"...",
+  "student5_name":"...","student5_a1":"...","student5_a2":"...","student5_a2p":"...","student5_a3":"...","student5_total":"...","student5_band":"...",
+  "classAvg_label":"Class Average","classAvg_a1":"16.5","classAvg_a2":"16.5","classAvg_a2p":"16.0","classAvg_a3":"31.25","classAvg_total":"80.25","classAvg_band":"Excellent",
+  "att_clo1_id":"CLO1","att_clo1_plo":"PLO1","att_clo1_attainment":"80.94%","att_clo1_benchmark":"65%","att_clo1_status":"Attained","att_clo1_interpretation":"Strong",
+  "att_clo2_id":"CLO2","att_clo2_plo":"...","att_clo2_attainment":"...","att_clo2_benchmark":"65%","att_clo2_status":"...","att_clo2_interpretation":"...",
+  "att_clo3_id":"CLO3","att_clo3_plo":"...","att_clo3_attainment":"...","att_clo3_benchmark":"65%","att_clo3_status":"...","att_clo3_interpretation":"...",
+  "att_clo4_id":"CLO4","att_clo4_plo":"...","att_clo4_attainment":"...","att_clo4_benchmark":"65%","att_clo4_status":"...","att_clo4_interpretation":"...",
+  "rubricFindings":"Findings per assessment criterion with attainment % and interpretation",
+  "action1_finding":"finding","action1_action":"action/owner","action1_evidence":"due date","action1_review":"verification",
+  "action2_finding":"...","action2_action":"...","action2_evidence":"...","action2_review":"...",
+  "action3_finding":"...","action3_action":"...","action3_evidence":"...","action3_review":"...",
+  "action4_finding":"...","action4_action":"...","action4_evidence":"...","action4_review":"...",
+  "action5_finding":"...","action5_action":"...","action5_evidence":"...","action5_review":"..."
+}
+Generate with REALISTIC sample student data (4-5 students). Use 65% CLO benchmark.`;
 
     default:
-      return `Respond with structured JSON data for the requested document type.${base}`;
+      return `${instruction} Respond with structured JSON data for the requested document.`;
   }
 }
 
-/**
- * Parse LLM response as JSON, handling common issues (code blocks, extra text).
- */
 export function parseLlmJson(response: string): Record<string, unknown> | null {
-  // Strip markdown code blocks if present.
   let cleaned = response.trim();
   if (cleaned.startsWith("```json")) cleaned = cleaned.slice(7);
   else if (cleaned.startsWith("```")) cleaned = cleaned.slice(3);
   if (cleaned.endsWith("```")) cleaned = cleaned.slice(0, -3);
   cleaned = cleaned.trim();
 
-  // Find the first { and last } to extract JSON.
   const start = cleaned.indexOf("{");
   const end = cleaned.lastIndexOf("}");
   if (start === -1 || end === -1) return null;
