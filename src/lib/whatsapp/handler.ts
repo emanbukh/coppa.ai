@@ -194,15 +194,24 @@ export async function handleWhatsAppMessage(
       },
     ];
 
-    const provider = getLlmProvider();
+    let provider;
+    try {
+      provider = getLlmProvider();
+    } catch (err) {
+      log.error("whatsapp.provider_unavailable", { err });
+      await sendText(config, phone, "AI service is not configured. Please contact your administrator.");
+      return;
+    }
+
     const links: string[] = [];
 
-    // Process each agent sequentially (to stay within rate limits).
+    // Process each agent sequentially.
     for (const task of agentTasks) {
       try {
-        await sendText(config, phone, `⏳ Generating: ${task.label}...`);
+        await sendText(config, phone, `Generating: ${task.label}...`);
+        log.info("whatsapp.agent_start", { agent: task.agentId, label: task.label });
 
-        const system = buildSystemPrompt(task.agentId, {
+        const sys = buildSystemPrompt(task.agentId, {
           rulesetSummary: summariseRuleset(active.ruleset),
           institutionContext,
           delegatedBy: "jarvis",
@@ -210,26 +219,37 @@ export async function handleWhatsAppMessage(
 
         let result = "";
         for await (const event of provider.streamChat({
-          system,
+          system: sys,
           messages: [{ role: "user", content: task.prompt }],
         })) {
           if (event.type === "text") result += event.text;
         }
         result = result.replace(/\[GENERATE_PDF\]/g, "").trim();
+        log.info("whatsapp.agent_done", { agent: task.agentId, label: task.label, len: result.length });
 
         if (result) {
+          // Generate PDF.
           const pdfBase64 = await generateReplyPdf(result, task.label, task.agentId);
           const fileId = randomUUID().replace(/-/g, "").slice(0, 16);
-          const fileName = `${task.label.replace(/[^a-zA-Z0-9 ]/g, "").replace(/\s+/g, "_")}_${date}.pdf`;
+          const safeLabel = task.label.replace(/[^a-zA-Z0-9 ]/g, "").replace(/\s+/g, "_");
+          const fileName = `${safeLabel}_${date}.pdf`;
 
-          await supabase.from("generated_files" as never).insert({
+          // Store file for download.
+          const { error: insertErr } = await supabase.from("generated_files" as never).insert({
             id: fileId, institution_id: institutionId,
             file_name: fileName, content_type: "application/pdf", data: pdfBase64,
           } as never);
 
-          links.push(`${task.label}:\n${appUrl}/api/files/${fileId}`);
+          if (insertErr) {
+            log.error("whatsapp.file_insert_failed", { err: insertErr, fileId });
+            links.push(`${task.label}: (save failed)`);
+          } else {
+            const link = `${appUrl}/api/files/${fileId}`;
+            links.push(`${task.label}:\n${link}`);
+            log.info("whatsapp.file_stored", { fileId, fileName, link });
+          }
 
-          // Store in messages.
+          // Store message.
           await supabase.from("whatsapp_messages").insert({
             conversation_id: conversationId, institution_id: institutionId,
             role: "assistant", agent_id: task.agentId, content: result.slice(0, 5000),
@@ -238,18 +258,19 @@ export async function handleWhatsAppMessage(
         }
       } catch (err) {
         log.error("whatsapp.agent_task_failed", { err, agent: task.agentId, label: task.label });
-        links.push(`${task.label}: (generation failed — please retry)`);
+        links.push(`${task.label}: (generation failed)`);
       }
     }
 
     // Send all download links.
-    await sendText(config, phone,
-      `COURSEFILE.AI - COMPLETE OUTPUT\n` +
+    const finalMsg = `COURSEFILE.AI - COMPLETE OUTPUT\n` +
       `Document: ${input.document.fileName ?? "uploaded file"}\n` +
-      `Generated: ${date}\n\n` +
+      `Date: ${date}\n\n` +
       links.join("\n\n") +
-      `\n\nAll documents follow MQA COPPA standards.`
-    );
+      `\n\nAll documents follow MQA COPPA standards.`;
+
+    log.info("whatsapp.sending_links", { count: links.length });
+    await sendText(config, phone, finalMsg);
 
     await supabase.from("whatsapp_conversations")
       .update({ updated_at: new Date().toISOString() })
