@@ -221,11 +221,10 @@ export async function handleWhatsAppMessage(
         await sendText(config, phone, `Generating: ${task.label}...`);
         log.info("whatsapp.agent_start", { agent: task.agentId, label: task.label });
 
-        // For PDF generation, override the "no markdown" rule — we WANT structured output.
+        // For PDF generation: no self-introduction, use structured output.
         const sys = buildSystemPrompt(task.agentId, {
           rulesetSummary: summariseRuleset(active.ruleset),
-          institutionContext: institutionContext + "\nThis output is for a PDF document. Use markdown headings (##, ###), tables, and structured formatting.",
-          delegatedBy: "jarvis",
+          institutionContext: institutionContext + "\nThis output is for a PDF document. Use markdown headings (##, ###), tables, and structured formatting. Do NOT introduce yourself or greet the user. Start directly with the document content.",
         });
 
         let result = "";
