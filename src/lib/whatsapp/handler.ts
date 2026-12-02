@@ -431,28 +431,58 @@ async function generateReplyPdf(content: string, documentName: string, agentId: 
         const cells = trimmed.split("|").slice(1, -1).map((c) => stripMarkdown(c.trim()));
         const isHeader = cells.some((c) => c.startsWith("**"));
         const cleanCells = cells.map((c) => c.replace(/\*\*/g, ""));
-
-        doc.fontSize(8).font(isHeader ? "Helvetica-Bold" : "Helvetica");
-        const colWidth = pageWidth / cleanCells.length;
+        const numCols = cleanCells.length;
+        const colWidth = pageWidth / numCols;
+        const fontSize = numCols > 4 ? 7 : 8;
         const startX = 50;
+
+        // Check if we need a new page (estimate max row height).
+        if (doc.y > doc.page.height - 100) doc.addPage();
         const startY = doc.y;
 
-        for (let i = 0; i < cleanCells.length; i++) {
-          doc.text(cleanCells[i]!, startX + i * colWidth, startY, {
-            width: colWidth - 4,
-            height: 40,
-            ellipsis: true,
+        doc.fontSize(fontSize).font(isHeader ? "Helvetica-Bold" : "Helvetica");
+
+        // Measure the height each cell needs by computing wrapped text height.
+        let maxCellHeight = 12;
+        for (let i = 0; i < numCols; i++) {
+          const cellText = cleanCells[i] ?? "";
+          const h = doc.heightOfString(cellText, { width: colWidth - 8 });
+          if (h > maxCellHeight) maxCellHeight = h;
+        }
+        maxCellHeight = Math.min(maxCellHeight + 4, 80); // cap at 80px per row
+
+        // Draw cell backgrounds for header.
+        if (isHeader) {
+          doc.save();
+          doc.rect(startX, startY, pageWidth, maxCellHeight).fill("#f0f0f0");
+          doc.restore();
+          doc.fillColor("#000000");
+        }
+
+        // Render each cell with proper wrapping.
+        for (let i = 0; i < numCols; i++) {
+          doc.fontSize(fontSize).font(isHeader ? "Helvetica-Bold" : "Helvetica");
+          doc.text(cleanCells[i] ?? "", startX + i * colWidth + 4, startY + 2, {
+            width: colWidth - 8,
+            height: maxCellHeight - 2,
+            lineBreak: true,
           });
         }
 
-        // Move below the tallest cell
-        doc.x = 50;
-        doc.y = startY + 14;
-        // Light line under header
-        if (isHeader) {
-          doc.moveTo(50, doc.y).lineTo(50 + pageWidth, doc.y).lineWidth(0.5).stroke();
-          doc.moveDown(0.2);
+        // Draw row border.
+        doc.save();
+        doc.moveTo(startX, startY + maxCellHeight).lineTo(startX + pageWidth, startY + maxCellHeight)
+          .lineWidth(0.3).strokeColor("#cccccc").stroke();
+        // Draw column dividers.
+        for (let i = 1; i < numCols; i++) {
+          doc.moveTo(startX + i * colWidth, startY).lineTo(startX + i * colWidth, startY + maxCellHeight)
+            .lineWidth(0.2).stroke();
         }
+        doc.restore();
+        doc.strokeColor("#000000");
+
+        doc.x = startX;
+        doc.y = startY + maxCellHeight;
         continue;
       }
 
