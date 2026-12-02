@@ -6,7 +6,7 @@ import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
-import { downloadMedia, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
+import { downloadMedia, sendDocument, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
 import { log } from "@/lib/log";
 
 const HISTORY_LIMIT = 30;
@@ -211,11 +211,30 @@ export async function handleWhatsAppMessage(
     .eq("id", conversationId);
 
   // 10. Send reply back via WhatsApp.
+  // For document analyses (long replies), also send as PDF.
   try {
-    await sendText(config, phone, reply);
+    if (input.document && reply.length > 500) {
+      // Send a brief summary first.
+      const summary = reply.length > 4000
+        ? reply.slice(0, 3900) + "\n\n_[Full report attached as PDF]_"
+        : reply;
+      await sendText(config, phone, summary);
+
+      // Generate and send PDF of the full analysis.
+      try {
+        const pdfBase64 = await generateReplyPdf(reply, input.document.fileName ?? "document", effectiveAgent);
+        const fileName = `Table4_Review_${new Date().toISOString().slice(0, 10)}.pdf`;
+        await sendDocument(config, phone, pdfBase64, fileName, "📋 Full Table 4 analysis report");
+      } catch (pdfErr) {
+        log.error("whatsapp.pdf_generation_failed", { err: pdfErr });
+        // PDF failed but text was already sent — not critical.
+      }
+    } else {
+      await sendText(config, phone, reply);
+    }
   } catch (err) {
     log.error("whatsapp.send_failed", { err, phone: phone.slice(-4) });
-    throw err; // Let BullMQ retry.
+    throw err;
   }
 
   log.info("whatsapp.handled", {
@@ -224,6 +243,80 @@ export async function handleWhatsAppMessage(
     routing: routing.reason,
     replyLength: reply.length,
   });
+}
+
+// ---------------------------------------------------------------------------
+// PDF generation (minimal, text-only report)
+// ---------------------------------------------------------------------------
+
+async function generateReplyPdf(content: string, documentName: string, agentId: string): Promise<string> {
+  const title = `Table 4 Review Report`;
+  const date = new Date().toISOString().slice(0, 10);
+  const header = `${title}\nDocument: ${documentName}\nReviewed by: ${agentId.toUpperCase()}\nDate: ${date}\n${"─".repeat(60)}`;
+  const fullText = `${header}\n\n${content}`;
+
+  // Wrap text to ~80 chars per line for PDF.
+  const lines = fullText.split("\n").flatMap((line) => {
+    if (line.length <= 80) return [line];
+    const wrapped: string[] = [];
+    let remaining = line;
+    while (remaining.length > 80) {
+      let breakAt = remaining.lastIndexOf(" ", 80);
+      if (breakAt < 40) breakAt = 80;
+      wrapped.push(remaining.slice(0, breakAt));
+      remaining = remaining.slice(breakAt).trimStart();
+    }
+    if (remaining) wrapped.push(remaining);
+    return wrapped;
+  });
+
+  // Build minimal PDF (PDF 1.4, Courier text on A4 pages).
+  const fontSize = 10;
+  const lineHeight = 14;
+  const margin = 50;
+  const pageHeight = 842;
+  const pageWidth = 595;
+  const linesPerPage = Math.floor((pageHeight - 2 * margin) / lineHeight);
+
+  const pages: string[][] = [];
+  for (let i = 0; i < lines.length; i += linesPerPage) {
+    pages.push(lines.slice(i, i + linesPerPage));
+  }
+
+  // Pre-compute page object IDs: each page needs a content obj + page obj.
+  // IDs: 1=Catalog, 2=Pages, 3=Font, then 4,5 for page 1, 6,7 for page 2, etc.
+  const pageObjIds = pages.map((_, i) => 4 + i * 2 + 1);
+
+  const xref: number[] = [];
+  let pdf = "%PDF-1.4\n";
+  const addObj = (s: string) => { xref.push(pdf.length); pdf += s; };
+
+  addObj("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  addObj(`2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>\nendobj\n`);
+  addObj("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n");
+
+  for (let p = 0; p < pages.length; p++) {
+    const contentId = 4 + p * 2;
+    const pageId = 4 + p * 2 + 1;
+    const escaped = pages[p]!.map((l) =>
+      l.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)")
+    );
+    const textOps = escaped
+      .map((l, i) => `1 0 0 1 ${margin} ${pageHeight - margin - i * lineHeight} Tm (${l}) Tj`)
+      .join("\n");
+    const stream = `BT\n/F1 ${fontSize} Tf\n${textOps}\nET`;
+    addObj(`${contentId} 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n`);
+    addObj(`${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Contents ${contentId} 0 R /Resources << /Font << /F1 3 0 R >> >> >>\nendobj\n`);
+  }
+
+  const xrefOffset = pdf.length;
+  pdf += `xref\n0 ${xref.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of xref) {
+    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${xref.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+
+  return Buffer.from(pdf).toString("base64");
 }
 
 // ---------------------------------------------------------------------------
