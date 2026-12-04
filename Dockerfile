@@ -43,3 +43,4 @@ COPY package.json tsconfig.json ./
 COPY src ./src
 USER node
 CMD ["node_modules/.bin/tsx", "--tsconfig", "tsconfig.json", "src/worker/index.ts"]
+# cache bust 1796371396
