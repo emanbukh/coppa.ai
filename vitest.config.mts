@@ -11,7 +11,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/unit/**/*.test.ts"],
+    include: ["tests/unit/**/*.test.ts", "src/lib/**/__tests__/*.test.ts"],
     coverage: { provider: "v8", include: ["src/lib/**"], reporter: ["text", "html"] },
   },
 });
