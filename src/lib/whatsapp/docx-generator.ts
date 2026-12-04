@@ -57,6 +57,8 @@ export async function generateDocxFromTemplate(
     linebreaks: true,
     delimiters: { start: "{", end: "}" },
     modules,
+    // Return empty string for missing keys instead of "undefined"
+    nullGetter() { return ""; },
   });
 
   doc.render(data);
@@ -179,17 +181,24 @@ Generate detailed teaching notes for ALL 14 weeks with real academic references.
   "assess2_code":"A2","assess2_component":"Case Study","assess2_weight":"20","assess2_basis":"20","assess2_items":"4","assess2_allocation":"5 marks each",
   "assess3_code":"A2P","assess3_component":"Presentation","assess3_weight":"20","assess3_basis":"20","assess3_items":"5","assess3_allocation":"4 marks each",
   "assess4_code":"A3","assess4_component":"Final Assessment","assess4_weight":"40","assess4_basis":"40","assess4_items":"8","assess4_allocation":"5 marks each",
-  "coverageAnalysis":"paragraph on CLO coverage percentages",
-  "a1_mapping":"A1 maps CLO1 (12 marks) and CLO2 (8 marks).",
-  "a2_mapping":"A2 maps CLO3 and CLO4.","a2p_mapping":"A2P maps CLO1.","a3_mapping":"A3 maps CLO2, CLO3, CLO4.",
+  "coverageAnalysis":"detailed paragraph: CLO1 receives X marks (X%), CLO2 receives Y marks (Y%), etc. State which CLOs are strong/weak.",
+  "a1_mapping":"A1 maps to CLO1 (12 marks) and CLO2 (8 marks). Describe the items.",
+  "a2_mapping":"A2 maps to CLO3 (8 marks) and CLO4 (12 marks). Describe the items.",
+  "a2p_mapping":"A2P maps to CLO1 (20 marks). Describe the items.",
+  "a3_mapping":"A3 maps to CLO2 (10 marks), CLO3 (14 marks), CLO4 (16 marks). Describe the items.",
   "clo1_marks":"32","clo2_marks":"18","clo3_marks":"22","clo4_marks":"28",
   "a1_clo1":"12","a1_clo2":"8","a1_clo3":"0","a1_clo4":"0",
   "a2_clo1":"0","a2_clo2":"0","a2_clo3":"8","a2_clo4":"12",
   "a2p_clo1":"20","a2p_clo2":"0","a2p_clo3":"0","a2p_clo4":"0",
   "a3_clo1":"0","a3_clo2":"10","a3_clo3":"14","a3_clo4":"16",
-  "conclusion":"summary paragraph","sourceDocuments":"list of source documents"
+  "keyFindings":"bullet point list of 4-6 key findings about CLO coverage and assessment alignment",
+  "conclusion":"summary paragraph with final judgement on assessment suitability",
+  "sourceDocuments":"Table 4 document filename and any other source documents used"
 }
-Include weighted-mark matrix data and CLO totals for chart generation.`;
+CRITICAL: You MUST include ALL of these numeric fields — they generate charts:
+- clo1_marks through clo4_marks: total weighted marks per CLO (must sum to 100)
+- a1_clo1 through a3_clo4: marks per assessment per CLO (4x4 matrix, 16 values)
+Calculate these from the assessment structure. Do NOT leave any as the example values — compute real values from the document.`;
 
     case "cap":
       return `${instruction} Use these EXACT keys (the CAP template only has 3 replaceable fields — the rest is pre-formatted):
@@ -268,39 +277,34 @@ export function getJsonPromptPart2(docType: string): string | null {
   switch (docType) {
     case "lesson_plan":
       return `${instruction} Use these EXACT keys — this is PART 2 (assessments + briefs with rubrics).
-Use the SAME course and CLO information from the document.
+Use the SAME course and CLO information from the document. You MUST generate ALL 4 briefs completely.
 {
   "assess1_name":"Assignment","assess1_weight":"20%","assess1_submission":"Week 5","assess1_clo":"CLO1, CLO2","assess1_mode":"Individual written",
   "assess2_name":"Presentation","assess2_weight":"20%","assess2_submission":"Week 8","assess2_clo":"CLO1","assess2_mode":"Oral",
   "assess3_name":"Case Study","assess3_weight":"20%","assess3_submission":"Week 11","assess3_clo":"CLO3, CLO4","assess3_mode":"Written",
   "assess4_name":"Final Assessment","assess4_weight":"40%","assess4_submission":"Week 14","assess4_clo":"CLO2,CLO3,CLO4","assess4_mode":"Written",
-  "assess5_name":"","assess5_weight":"","assess5_submission":"","assess5_clo":"","assess5_mode":"",
-  "brief1_course":"CODE - Title","brief1_assessment":"Assignment","brief1_weighting":"20%","brief1_submission":"Week 5","brief1_clo":"CLO1,CLO2","brief1_mode":"Individual",
-  "brief1_purpose":"paragraph","brief1_requirements":"word count, format, referencing","brief1_evidence":"what evidence",
-  "brief1_rubric1_criterion":"Understanding","brief1_rubric1_weight":"25%","brief1_rubric1_excellent":"Comprehensive","brief1_rubric1_good":"Accurate","brief1_rubric1_satisfactory":"Adequate","brief1_rubric1_weak":"Limited",
-  "brief1_rubric2_criterion":"Application","brief1_rubric2_weight":"25%","brief1_rubric2_excellent":"...","brief1_rubric2_good":"...","brief1_rubric2_satisfactory":"...","brief1_rubric2_weak":"...",
-  "brief1_rubric3_criterion":"Evidence","brief1_rubric3_weight":"25%","brief1_rubric3_excellent":"...","brief1_rubric3_good":"...","brief1_rubric3_satisfactory":"...","brief1_rubric3_weak":"...",
-  "brief1_rubric4_criterion":"Presentation","brief1_rubric4_weight":"25%","brief1_rubric4_excellent":"...","brief1_rubric4_good":"...","brief1_rubric4_satisfactory":"...","brief1_rubric4_weak":"...",
-  "brief2_course":"...","brief2_assessment":"Presentation","brief2_weighting":"20%","brief2_submission":"Week 8","brief2_clo":"CLO1","brief2_mode":"Group",
-  "brief2_purpose":"...","brief2_requirements":"...","brief2_evidence":"...",
-  "brief2_rubric1_criterion":"...","brief2_rubric1_weight":"25%","brief2_rubric1_excellent":"...","brief2_rubric1_good":"...","brief2_rubric1_satisfactory":"...","brief2_rubric1_weak":"...",
-  "brief2_rubric2_criterion":"...","brief2_rubric2_weight":"25%","brief2_rubric2_excellent":"...","brief2_rubric2_good":"...","brief2_rubric2_satisfactory":"...","brief2_rubric2_weak":"...",
-  "brief2_rubric3_criterion":"...","brief2_rubric3_weight":"25%","brief2_rubric3_excellent":"...","brief2_rubric3_good":"...","brief2_rubric3_satisfactory":"...","brief2_rubric3_weak":"...",
-  "brief2_rubric4_criterion":"...","brief2_rubric4_weight":"25%","brief2_rubric4_excellent":"...","brief2_rubric4_good":"...","brief2_rubric4_satisfactory":"...","brief2_rubric4_weak":"...",
-  "brief3_course":"...","brief3_assessment":"Case Study","brief3_weighting":"20%","brief3_submission":"Week 11","brief3_clo":"CLO3,CLO4","brief3_mode":"Group",
-  "brief3_purpose":"...","brief3_requirements":"...","brief3_evidence":"...",
-  "brief3_rubric1_criterion":"...","brief3_rubric1_weight":"...","brief3_rubric1_excellent":"...","brief3_rubric1_good":"...","brief3_rubric1_satisfactory":"...","brief3_rubric1_weak":"...",
-  "brief3_rubric2_criterion":"...","brief3_rubric2_weight":"...","brief3_rubric2_excellent":"...","brief3_rubric2_good":"...","brief3_rubric2_satisfactory":"...","brief3_rubric2_weak":"...",
-  "brief3_rubric3_criterion":"...","brief3_rubric3_weight":"...","brief3_rubric3_excellent":"...","brief3_rubric3_good":"...","brief3_rubric3_satisfactory":"...","brief3_rubric3_weak":"...",
-  "brief3_rubric4_criterion":"...","brief3_rubric4_weight":"...","brief3_rubric4_excellent":"...","brief3_rubric4_good":"...","brief3_rubric4_satisfactory":"...","brief3_rubric4_weak":"...",
-  "brief4_course":"...","brief4_assessment":"Final Assessment","brief4_weighting":"40%","brief4_submission":"Week 14","brief4_clo":"CLO2,CLO3,CLO4","brief4_mode":"Individual",
-  "brief4_purpose":"...","brief4_requirements":"...","brief4_evidence":"...",
-  "brief4_rubric1_criterion":"...","brief4_rubric1_weight":"...","brief4_rubric1_excellent":"...","brief4_rubric1_good":"...","brief4_rubric1_satisfactory":"...","brief4_rubric1_weak":"...",
-  "brief4_rubric2_criterion":"...","brief4_rubric2_weight":"...","brief4_rubric2_excellent":"...","brief4_rubric2_good":"...","brief4_rubric2_satisfactory":"...","brief4_rubric2_weak":"...",
-  "brief4_rubric3_criterion":"...","brief4_rubric3_weight":"...","brief4_rubric3_excellent":"...","brief4_rubric3_good":"...","brief4_rubric3_satisfactory":"...","brief4_rubric3_weak":"...",
-  "brief4_rubric4_criterion":"...","brief4_rubric4_weight":"...","brief4_rubric4_excellent":"...","brief4_rubric4_good":"...","brief4_rubric4_satisfactory":"...","brief4_rubric4_weak":"..."
+  "brief1_course":"MBA1123 - Accounting and Finance","brief1_assessment":"Assignment","brief1_weighting":"20%","brief1_submission":"Week 5","brief1_clo":"CLO1,CLO2","brief1_mode":"Individual",
+  "brief1_purpose":"paragraph describing purpose","brief1_requirements":"word count, format, referencing","brief1_evidence":"what evidence of learning",
+  "brief1_rubric1_criterion":"Understanding","brief1_rubric1_weight":"33%","brief1_rubric1_excellent":"description","brief1_rubric1_good":"description","brief1_rubric1_satisfactory":"description","brief1_rubric1_weak":"description",
+  "brief1_rubric2_criterion":"Application","brief1_rubric2_weight":"34%","brief1_rubric2_excellent":"description","brief1_rubric2_good":"description","brief1_rubric2_satisfactory":"description","brief1_rubric2_weak":"description",
+  "brief1_rubric3_criterion":"Evidence","brief1_rubric3_weight":"33%","brief1_rubric3_excellent":"description","brief1_rubric3_good":"description","brief1_rubric3_satisfactory":"description","brief1_rubric3_weak":"description",
+  "brief2_course":"MBA1123 - Accounting and Finance","brief2_assessment":"Presentation","brief2_weighting":"20%","brief2_submission":"Week 8","brief2_clo":"CLO1","brief2_mode":"Group",
+  "brief2_purpose":"paragraph","brief2_requirements":"requirements","brief2_evidence":"evidence",
+  "brief2_rubric1_criterion":"Content","brief2_rubric1_weight":"33%","brief2_rubric1_excellent":"description","brief2_rubric1_good":"description","brief2_rubric1_satisfactory":"description","brief2_rubric1_weak":"description",
+  "brief2_rubric2_criterion":"Delivery","brief2_rubric2_weight":"34%","brief2_rubric2_excellent":"description","brief2_rubric2_good":"description","brief2_rubric2_satisfactory":"description","brief2_rubric2_weak":"description",
+  "brief2_rubric3_criterion":"Visual Aids","brief2_rubric3_weight":"33%","brief2_rubric3_excellent":"description","brief2_rubric3_good":"description","brief2_rubric3_satisfactory":"description","brief2_rubric3_weak":"description",
+  "brief3_course":"MBA1123 - Accounting and Finance","brief3_assessment":"Case Study","brief3_weighting":"20%","brief3_submission":"Week 11","brief3_clo":"CLO3,CLO4","brief3_mode":"Group",
+  "brief3_purpose":"paragraph","brief3_requirements":"requirements","brief3_evidence":"evidence",
+  "brief3_rubric1_criterion":"Analysis","brief3_rubric1_weight":"33%","brief3_rubric1_excellent":"description","brief3_rubric1_good":"description","brief3_rubric1_satisfactory":"description","brief3_rubric1_weak":"description",
+  "brief3_rubric2_criterion":"Application","brief3_rubric2_weight":"34%","brief3_rubric2_excellent":"description","brief3_rubric2_good":"description","brief3_rubric2_satisfactory":"description","brief3_rubric2_weak":"description",
+  "brief3_rubric3_criterion":"Presentation","brief3_rubric3_weight":"33%","brief3_rubric3_excellent":"description","brief3_rubric3_good":"description","brief3_rubric3_satisfactory":"description","brief3_rubric3_weak":"description",
+  "brief4_course":"MBA1123 - Accounting and Finance","brief4_assessment":"Final Assessment","brief4_weighting":"40%","brief4_submission":"Week 14","brief4_clo":"CLO2,CLO3,CLO4","brief4_mode":"Individual",
+  "brief4_purpose":"paragraph","brief4_requirements":"requirements","brief4_evidence":"evidence",
+  "brief4_rubric1_criterion":"Knowledge","brief4_rubric1_weight":"33%","brief4_rubric1_excellent":"description","brief4_rubric1_good":"description","brief4_rubric1_satisfactory":"description","brief4_rubric1_weak":"description",
+  "brief4_rubric2_criterion":"Application","brief4_rubric2_weight":"34%","brief4_rubric2_excellent":"description","brief4_rubric2_good":"description","brief4_rubric2_satisfactory":"description","brief4_rubric2_weak":"description",
+  "brief4_rubric3_criterion":"Critical Thinking","brief4_rubric3_weight":"33%","brief4_rubric3_excellent":"description","brief4_rubric3_good":"description","brief4_rubric3_satisfactory":"description","brief4_rubric3_weak":"description"
 }
-Generate 4 assessments (60% continuous + 40% final) with full briefs and 4-criterion rubrics each.`;
+CRITICAL: Generate ALL 4 briefs with 3-criterion rubrics. Do NOT stop after brief1. Every "description" must be a real rubric descriptor (e.g. "Comprehensive understanding demonstrated" not "description").`;
 
     default:
       return null;
