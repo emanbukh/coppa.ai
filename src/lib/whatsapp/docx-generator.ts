@@ -83,25 +83,32 @@ export async function convertDocxToPdf(docxBuffer: Buffer): Promise<Buffer | nul
 export function flattenForTemplate(data: Record<string, unknown>): Record<string, string> {
   const flat: Record<string, string> = {};
 
+  // Filter out literal "undefined", "null", "..." values the LLM sometimes returns
+  const clean = (v: string): string => {
+    const trimmed = v.trim();
+    if (trimmed === "undefined" || trimmed === "null" || trimmed === "...") return "";
+    return trimmed;
+  };
+
   for (const [key, value] of Object.entries(data)) {
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
-      flat[key] = String(value);
+      flat[key] = clean(String(value));
     } else if (Array.isArray(value)) {
       // Arrays: flatten each item with index-based keys
       for (let i = 0; i < value.length; i++) {
         const item = value[i];
         if (typeof item === "object" && item !== null) {
           for (const [sk, sv] of Object.entries(item as Record<string, unknown>)) {
-            flat[`${key}${i + 1}_${sk}`] = String(sv ?? "");
+            flat[`${key}${i + 1}_${sk}`] = clean(String(sv ?? ""));
           }
         } else {
-          flat[`${key}${i + 1}`] = String(item ?? "");
+          flat[`${key}${i + 1}`] = clean(String(item ?? ""));
         }
       }
     } else if (typeof value === "object" && value !== null) {
       for (const [sk, sv] of Object.entries(value as Record<string, unknown>)) {
-        flat[`${key}_${sk}`] = String(sv ?? "");
-        flat[sk] = String(sv ?? "");
+        flat[`${key}_${sk}`] = clean(String(sv ?? ""));
+        flat[sk] = clean(String(sv ?? ""));
       }
     }
   }
@@ -276,35 +283,52 @@ export function getJsonPromptPart2(docType: string): string | null {
 
   switch (docType) {
     case "lesson_plan":
-      return `${instruction} Use these EXACT keys — this is PART 2 (assessments + briefs with rubrics).
-Use the SAME course and CLO information from the document. You MUST generate ALL 4 briefs completely.
+      return `${instruction} This is PART 2: assessment summary and briefs 1-2 with rubrics.
 {
   "assess1_name":"Assignment","assess1_weight":"20%","assess1_submission":"Week 5","assess1_clo":"CLO1, CLO2","assess1_mode":"Individual written",
   "assess2_name":"Presentation","assess2_weight":"20%","assess2_submission":"Week 8","assess2_clo":"CLO1","assess2_mode":"Oral",
   "assess3_name":"Case Study","assess3_weight":"20%","assess3_submission":"Week 11","assess3_clo":"CLO3, CLO4","assess3_mode":"Written",
   "assess4_name":"Final Assessment","assess4_weight":"40%","assess4_submission":"Week 14","assess4_clo":"CLO2,CLO3,CLO4","assess4_mode":"Written",
-  "brief1_course":"MBA1123 - Accounting and Finance","brief1_assessment":"Assignment","brief1_weighting":"20%","brief1_submission":"Week 5","brief1_clo":"CLO1,CLO2","brief1_mode":"Individual",
-  "brief1_purpose":"paragraph describing purpose","brief1_requirements":"word count, format, referencing","brief1_evidence":"what evidence of learning",
-  "brief1_rubric1_criterion":"Understanding","brief1_rubric1_weight":"33%","brief1_rubric1_excellent":"description","brief1_rubric1_good":"description","brief1_rubric1_satisfactory":"description","brief1_rubric1_weak":"description",
-  "brief1_rubric2_criterion":"Application","brief1_rubric2_weight":"34%","brief1_rubric2_excellent":"description","brief1_rubric2_good":"description","brief1_rubric2_satisfactory":"description","brief1_rubric2_weak":"description",
-  "brief1_rubric3_criterion":"Evidence","brief1_rubric3_weight":"33%","brief1_rubric3_excellent":"description","brief1_rubric3_good":"description","brief1_rubric3_satisfactory":"description","brief1_rubric3_weak":"description",
-  "brief2_course":"MBA1123 - Accounting and Finance","brief2_assessment":"Presentation","brief2_weighting":"20%","brief2_submission":"Week 8","brief2_clo":"CLO1","brief2_mode":"Group",
-  "brief2_purpose":"paragraph","brief2_requirements":"requirements","brief2_evidence":"evidence",
-  "brief2_rubric1_criterion":"Content","brief2_rubric1_weight":"33%","brief2_rubric1_excellent":"description","brief2_rubric1_good":"description","brief2_rubric1_satisfactory":"description","brief2_rubric1_weak":"description",
-  "brief2_rubric2_criterion":"Delivery","brief2_rubric2_weight":"34%","brief2_rubric2_excellent":"description","brief2_rubric2_good":"description","brief2_rubric2_satisfactory":"description","brief2_rubric2_weak":"description",
-  "brief2_rubric3_criterion":"Visual Aids","brief2_rubric3_weight":"33%","brief2_rubric3_excellent":"description","brief2_rubric3_good":"description","brief2_rubric3_satisfactory":"description","brief2_rubric3_weak":"description",
-  "brief3_course":"MBA1123 - Accounting and Finance","brief3_assessment":"Case Study","brief3_weighting":"20%","brief3_submission":"Week 11","brief3_clo":"CLO3,CLO4","brief3_mode":"Group",
-  "brief3_purpose":"paragraph","brief3_requirements":"requirements","brief3_evidence":"evidence",
-  "brief3_rubric1_criterion":"Analysis","brief3_rubric1_weight":"33%","brief3_rubric1_excellent":"description","brief3_rubric1_good":"description","brief3_rubric1_satisfactory":"description","brief3_rubric1_weak":"description",
-  "brief3_rubric2_criterion":"Application","brief3_rubric2_weight":"34%","brief3_rubric2_excellent":"description","brief3_rubric2_good":"description","brief3_rubric2_satisfactory":"description","brief3_rubric2_weak":"description",
-  "brief3_rubric3_criterion":"Presentation","brief3_rubric3_weight":"33%","brief3_rubric3_excellent":"description","brief3_rubric3_good":"description","brief3_rubric3_satisfactory":"description","brief3_rubric3_weak":"description",
-  "brief4_course":"MBA1123 - Accounting and Finance","brief4_assessment":"Final Assessment","brief4_weighting":"40%","brief4_submission":"Week 14","brief4_clo":"CLO2,CLO3,CLO4","brief4_mode":"Individual",
-  "brief4_purpose":"paragraph","brief4_requirements":"requirements","brief4_evidence":"evidence",
-  "brief4_rubric1_criterion":"Knowledge","brief4_rubric1_weight":"33%","brief4_rubric1_excellent":"description","brief4_rubric1_good":"description","brief4_rubric1_satisfactory":"description","brief4_rubric1_weak":"description",
-  "brief4_rubric2_criterion":"Application","brief4_rubric2_weight":"34%","brief4_rubric2_excellent":"description","brief4_rubric2_good":"description","brief4_rubric2_satisfactory":"description","brief4_rubric2_weak":"description",
-  "brief4_rubric3_criterion":"Critical Thinking","brief4_rubric3_weight":"33%","brief4_rubric3_excellent":"description","brief4_rubric3_good":"description","brief4_rubric3_satisfactory":"description","brief4_rubric3_weak":"description"
+  "brief1_course":"CODE - Title","brief1_assessment":"Assignment","brief1_weighting":"20%","brief1_submission":"Week 5","brief1_clo":"CLO1,CLO2","brief1_mode":"Individual",
+  "brief1_purpose":"paragraph describing assessment purpose","brief1_requirements":"2000 words, APA format","brief1_evidence":"what evidence of CLO attainment",
+  "brief1_rubric1_criterion":"Understanding","brief1_rubric1_weight":"33%","brief1_rubric1_excellent":"Comprehensive and accurate understanding","brief1_rubric1_good":"Accurate interpretation","brief1_rubric1_satisfactory":"Adequate understanding","brief1_rubric1_weak":"Limited understanding",
+  "brief1_rubric2_criterion":"Application","brief1_rubric2_weight":"34%","brief1_rubric2_excellent":"Highly effective application","brief1_rubric2_good":"Good application of theories","brief1_rubric2_satisfactory":"Basic application","brief1_rubric2_weak":"Minimal application",
+  "brief1_rubric3_criterion":"Evidence","brief1_rubric3_weight":"33%","brief1_rubric3_excellent":"Extensive, well-supported evidence","brief1_rubric3_good":"Well-supported evidence","brief1_rubric3_satisfactory":"Sufficient evidence","brief1_rubric3_weak":"Insufficient evidence",
+  "brief2_course":"CODE - Title","brief2_assessment":"Presentation","brief2_weighting":"20%","brief2_submission":"Week 8","brief2_clo":"CLO1","brief2_mode":"Group",
+  "brief2_purpose":"paragraph","brief2_requirements":"15-min presentation with slides","brief2_evidence":"evidence description",
+  "brief2_rubric1_criterion":"Content Mastery","brief2_rubric1_weight":"33%","brief2_rubric1_excellent":"comprehensive","brief2_rubric1_good":"accurate","brief2_rubric1_satisfactory":"adequate","brief2_rubric1_weak":"limited",
+  "brief2_rubric2_criterion":"Delivery","brief2_rubric2_weight":"34%","brief2_rubric2_excellent":"engaging","brief2_rubric2_good":"clear","brief2_rubric2_satisfactory":"acceptable","brief2_rubric2_weak":"poor",
+  "brief2_rubric3_criterion":"Visual Aids","brief2_rubric3_weight":"33%","brief2_rubric3_excellent":"professional","brief2_rubric3_good":"effective","brief2_rubric3_satisfactory":"basic","brief2_rubric3_weak":"ineffective"
 }
-CRITICAL: Generate ALL 4 briefs with 3-criterion rubrics. Do NOT stop after brief1. Every "description" must be a real rubric descriptor (e.g. "Comprehensive understanding demonstrated" not "description").`;
+Generate assessments and briefs 1-2 based on the course document. Use REAL rubric descriptions.`;
+
+    default:
+      return null;
+  }
+}
+
+/**
+ * Third LLM call for document types that need it (briefs 3-4).
+ */
+export function getJsonPromptPart3(docType: string): string | null {
+  const instruction = "You MUST respond with ONLY a valid JSON object. No explanation, no markdown, no code blocks. Just the JSON.";
+
+  switch (docType) {
+    case "lesson_plan":
+      return `${instruction} This is PART 3: assessment briefs 3-4 with rubrics.
+{
+  "brief3_course":"CODE - Title","brief3_assessment":"Case Study","brief3_weighting":"20%","brief3_submission":"Week 11","brief3_clo":"CLO3,CLO4","brief3_mode":"Group",
+  "brief3_purpose":"paragraph","brief3_requirements":"3000 words, group of 4-5","brief3_evidence":"evidence description",
+  "brief3_rubric1_criterion":"Analysis","brief3_rubric1_weight":"33%","brief3_rubric1_excellent":"thorough critical analysis","brief3_rubric1_good":"sound analysis","brief3_rubric1_satisfactory":"basic analysis","brief3_rubric1_weak":"superficial analysis",
+  "brief3_rubric2_criterion":"Application","brief3_rubric2_weight":"34%","brief3_rubric2_excellent":"highly effective","brief3_rubric2_good":"effective","brief3_rubric2_satisfactory":"adequate","brief3_rubric2_weak":"minimal",
+  "brief3_rubric3_criterion":"Recommendations","brief3_rubric3_weight":"33%","brief3_rubric3_excellent":"innovative and feasible","brief3_rubric3_good":"practical","brief3_rubric3_satisfactory":"reasonable","brief3_rubric3_weak":"vague",
+  "brief4_course":"CODE - Title","brief4_assessment":"Final Assessment","brief4_weighting":"40%","brief4_submission":"Week 14","brief4_clo":"CLO2,CLO3,CLO4","brief4_mode":"Individual",
+  "brief4_purpose":"paragraph","brief4_requirements":"3-hour exam, open book","brief4_evidence":"evidence description",
+  "brief4_rubric1_criterion":"Knowledge","brief4_rubric1_weight":"33%","brief4_rubric1_excellent":"comprehensive knowledge","brief4_rubric1_good":"accurate knowledge","brief4_rubric1_satisfactory":"adequate knowledge","brief4_rubric1_weak":"limited knowledge",
+  "brief4_rubric2_criterion":"Application","brief4_rubric2_weight":"34%","brief4_rubric2_excellent":"sophisticated application","brief4_rubric2_good":"competent application","brief4_rubric2_satisfactory":"basic application","brief4_rubric2_weak":"weak application",
+  "brief4_rubric3_criterion":"Critical Thinking","brief4_rubric3_weight":"33%","brief4_rubric3_excellent":"excellent critical evaluation","brief4_rubric3_good":"good evaluation","brief4_rubric3_satisfactory":"some evaluation","brief4_rubric3_weak":"minimal evaluation"
+}
+Generate briefs 3-4 based on the course document. Use REAL rubric descriptions specific to this course.`;
 
     default:
       return null;

@@ -8,7 +8,7 @@ import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { randomUUID } from "node:crypto";
 import { downloadMedia, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
-import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, getJsonPromptPart2, parseLlmJson, flattenForTemplate } from "./docx-generator";
+import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, getJsonPromptPart2, getJsonPromptPart3, parseLlmJson, flattenForTemplate } from "./docx-generator";
 
 import { log } from "@/lib/log";
 
@@ -171,10 +171,30 @@ export async function handleWhatsAppMessage(
             const jsonData2 = parseLlmJson(result2);
             if (jsonData2) {
               jsonData = { ...jsonData, ...jsonData2 };
-              log.info("whatsapp.agent_merged", { agent: task.agentId, totalKeys: Object.keys(jsonData).length });
+              log.info("whatsapp.agent_merged_part2", { agent: task.agentId, totalKeys: Object.keys(jsonData).length });
             } else {
               log.error("whatsapp.json_parse_failed_part2", { agent: task.agentId, raw: result2.slice(0, 300) });
-              // Continue with Part 1 data only — partial document is better than no document
+            }
+
+            // Part 3 (if needed — e.g. lesson_plan briefs 3-4)
+            const part3Prompt = getJsonPromptPart3(task.docType);
+            if (part3Prompt) {
+              log.info("whatsapp.agent_part3_start", { agent: task.agentId });
+              const fullPrompt3 = `Based on this Table 4 document, generate structured data.\n\nDOCUMENT:\n${docContent}\n\n${part3Prompt}`;
+
+              let result3 = "";
+              for await (const event of provider.streamChat({ system: sys, messages: [{ role: "user", content: fullPrompt3 }] })) {
+                if (event.type === "text") result3 += event.text;
+              }
+              log.info("whatsapp.agent_part3_done", { agent: task.agentId, len: result3.length });
+
+              const jsonData3 = parseLlmJson(result3);
+              if (jsonData3) {
+                jsonData = { ...jsonData, ...jsonData3 };
+                log.info("whatsapp.agent_merged_part3", { agent: task.agentId, totalKeys: Object.keys(jsonData).length });
+              } else {
+                log.error("whatsapp.json_parse_failed_part3", { agent: task.agentId, raw: result3.slice(0, 300) });
+              }
             }
           }
 
