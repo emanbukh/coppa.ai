@@ -40,6 +40,7 @@
     "cn": "^0.5.2",
     "docx": "^9.16.2",
     "docxtemplater": "^3.71.1",
+    "docxtemplater-image-module-free": "^1.1.1",
     "exceljs": "^4.4.0",
     "ioredis": "^6.1.0",
     "libreoffice-convert": "^1.9.1",
