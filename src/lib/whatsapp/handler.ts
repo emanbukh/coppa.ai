@@ -163,7 +163,7 @@ export async function handleWhatsAppMessage(
           // Fill DOCX template.
           let docxBuffer: Buffer;
           try {
-            docxBuffer = await generateDocxFromTemplate(join(templateDir, task.template), flatData);
+            docxBuffer = await generateDocxFromTemplate(join(templateDir, task.template), flatData, task.docType);
           } catch (templateErr) {
             log.error("whatsapp.template_fill_failed", { err: templateErr, agent: task.agentId });
             links.push(`${task.label}: (template error)`); continue;
