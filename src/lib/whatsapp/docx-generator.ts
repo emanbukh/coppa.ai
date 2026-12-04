@@ -15,7 +15,8 @@ export async function generateDocxFromTemplate(
   const PizZip = (await import("pizzip")).default;
 
   // Build chart image map and inject captions if docType is provided.
-  const modules: unknown[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const modules: any[] = [];
   let chartMap = new Map<string, Buffer>();
 
   if (docType) {
@@ -25,12 +26,13 @@ export async function generateDocxFromTemplate(
         stringData[k] = String(v ?? "");
       }
       const chartResults = await generateChartsForDocument(docType, stringData);
-      chartMap = new Map(chartResults.map(({ key, png, caption }) => {
-        (data as Record<string, unknown>)[`${key}_caption`] = caption;
-        return [key, png] as [string, Buffer];
+      chartMap = new Map(chartResults.map((chart) => {
+        (data as Record<string, unknown>)[`${chart.placeholder}_caption`] = chart.caption;
+        return [chart.placeholder, chart.buffer] as [string, Buffer];
       }));
 
       if (chartMap.size > 0) {
+        // @ts-expect-error — no type declarations for this package
         const ImageModule = (await import("docxtemplater-image-module-free")).default;
         const imageModule = new ImageModule({
           centered: true,
@@ -129,7 +131,8 @@ export function getJsonPromptForDocType(docType: string): string {
 }`;
 
     case "lesson_plan":
-      return `${instruction} Use these EXACT keys (all 14 weeks + 5 assessments + 5 briefs):
+      // SPLIT into Part A (returned here) — Part B retrieved via getJsonPromptForDocTypePart2()
+      return `${instruction} Use these EXACT keys — this is PART 1 (course info + 14 weeks):
 {
   "courseCode":"string","courseTitle":"string","creditValue":"3","prerequisite":"None","synopsis":"paragraph",
   "clo1_id":"CLO1","clo1_statement":"statement (C4,PLO1)","clo1_plo":"PLO1","clo1_methods":"Lecture, Tutorial; Assignment",
@@ -138,20 +141,20 @@ export function getJsonPromptForDocType(docType: string): string {
   "clo4_id":"CLO4","clo4_statement":"...","clo4_plo":"PLO#","clo4_methods":"...",
   "week1_topic":"Topic and subtopics","week1_clo":"1.0","week1_activities":"Interactive lecture; guided discussion","week1_preparation":"Read assigned materials","week1_milestone":"Assessment briefing",
   "week2_topic":"...","week2_clo":"1.0","week2_activities":"...","week2_preparation":"...","week2_milestone":"",
-  ... (continue for week3 through week14)
-  "assess1_name":"Assignment","assess1_weight":"20%","assess1_submission":"Week 5","assess1_clo":"CLO1, CLO2","assess1_mode":"Individual written",
-  "assess2_name":"Presentation","assess2_weight":"20%","assess2_submission":"Week 8","assess2_clo":"CLO1","assess2_mode":"Oral",
-  "assess3_name":"Case Study","assess3_weight":"20%","assess3_submission":"Week 11","assess3_clo":"CLO3, CLO4","assess3_mode":"Written",
-  "assess4_name":"Final Assessment","assess4_weight":"40%","assess4_submission":"Week 14","assess4_clo":"CLO2,CLO3,CLO4","assess4_mode":"Written",
-  "assess5_name":"","assess5_weight":"","assess5_submission":"","assess5_clo":"","assess5_mode":"",
-  "brief1_course":"CODE - Title","brief1_assessment":"Assignment","brief1_weighting":"20%","brief1_submission":"Week 5","brief1_clo":"CLO1,CLO2","brief1_mode":"Individual",
-  "brief1_purpose":"paragraph","brief1_requirements":"word count, format, referencing","brief1_evidence":"what evidence",
-  "brief1_rubric1_criterion":"Understanding","brief1_rubric1_weight":"25%","brief1_rubric1_excellent":"Comprehensive","brief1_rubric1_good":"Accurate","brief1_rubric1_satisfactory":"Adequate","brief1_rubric1_weak":"Limited",
-  "brief1_rubric2_criterion":"Application","brief1_rubric2_weight":"25%","brief1_rubric2_excellent":"...","brief1_rubric2_good":"...","brief1_rubric2_satisfactory":"...","brief1_rubric2_weak":"...",
-  "brief1_rubric3_criterion":"Evidence","brief1_rubric3_weight":"25%","brief1_rubric3_excellent":"...","brief1_rubric3_good":"...","brief1_rubric3_satisfactory":"...","brief1_rubric3_weak":"...",
-  ... (brief2 through brief5 same pattern)
+  "week3_topic":"...","week3_clo":"...","week3_activities":"...","week3_preparation":"...","week3_milestone":"",
+  "week4_topic":"...","week4_clo":"...","week4_activities":"...","week4_preparation":"...","week4_milestone":"",
+  "week5_topic":"...","week5_clo":"...","week5_activities":"...","week5_preparation":"...","week5_milestone":"",
+  "week6_topic":"...","week6_clo":"...","week6_activities":"...","week6_preparation":"...","week6_milestone":"",
+  "week7_topic":"...","week7_clo":"...","week7_activities":"...","week7_preparation":"...","week7_milestone":"",
+  "week8_topic":"...","week8_clo":"...","week8_activities":"...","week8_preparation":"...","week8_milestone":"",
+  "week9_topic":"...","week9_clo":"...","week9_activities":"...","week9_preparation":"...","week9_milestone":"",
+  "week10_topic":"...","week10_clo":"...","week10_activities":"...","week10_preparation":"...","week10_milestone":"",
+  "week11_topic":"...","week11_clo":"...","week11_activities":"...","week11_preparation":"...","week11_milestone":"",
+  "week12_topic":"...","week12_clo":"...","week12_activities":"...","week12_preparation":"...","week12_milestone":"",
+  "week13_topic":"...","week13_clo":"...","week13_activities":"...","week13_preparation":"...","week13_milestone":"",
+  "week14_topic":"...","week14_clo":"...","week14_activities":"...","week14_preparation":"...","week14_milestone":""
 }
-Generate ALL 14 weeks, 4-5 assessments (60% continuous + 40% final), and assessment briefs with rubrics.`;
+Generate ALL 14 weeks with real topics from the course syllabus.`;
 
     case "teaching_notes":
       return `${instruction} Use these EXACT keys for 14 weeks:
@@ -252,6 +255,55 @@ Generate with REALISTIC sample student data (4-5 students). Use 65% CLO benchmar
 
     default:
       return `${instruction} Respond with structured JSON data for the requested document.`;
+  }
+}
+
+/**
+ * For document types that need a second LLM call (too many keys for one response).
+ * Returns null if no second call is needed.
+ */
+export function getJsonPromptPart2(docType: string): string | null {
+  const instruction = "You MUST respond with ONLY a valid JSON object. No explanation, no markdown, no code blocks. Just the JSON.";
+
+  switch (docType) {
+    case "lesson_plan":
+      return `${instruction} Use these EXACT keys — this is PART 2 (assessments + briefs with rubrics).
+Use the SAME course and CLO information from the document.
+{
+  "assess1_name":"Assignment","assess1_weight":"20%","assess1_submission":"Week 5","assess1_clo":"CLO1, CLO2","assess1_mode":"Individual written",
+  "assess2_name":"Presentation","assess2_weight":"20%","assess2_submission":"Week 8","assess2_clo":"CLO1","assess2_mode":"Oral",
+  "assess3_name":"Case Study","assess3_weight":"20%","assess3_submission":"Week 11","assess3_clo":"CLO3, CLO4","assess3_mode":"Written",
+  "assess4_name":"Final Assessment","assess4_weight":"40%","assess4_submission":"Week 14","assess4_clo":"CLO2,CLO3,CLO4","assess4_mode":"Written",
+  "assess5_name":"","assess5_weight":"","assess5_submission":"","assess5_clo":"","assess5_mode":"",
+  "brief1_course":"CODE - Title","brief1_assessment":"Assignment","brief1_weighting":"20%","brief1_submission":"Week 5","brief1_clo":"CLO1,CLO2","brief1_mode":"Individual",
+  "brief1_purpose":"paragraph","brief1_requirements":"word count, format, referencing","brief1_evidence":"what evidence",
+  "brief1_rubric1_criterion":"Understanding","brief1_rubric1_weight":"25%","brief1_rubric1_excellent":"Comprehensive","brief1_rubric1_good":"Accurate","brief1_rubric1_satisfactory":"Adequate","brief1_rubric1_weak":"Limited",
+  "brief1_rubric2_criterion":"Application","brief1_rubric2_weight":"25%","brief1_rubric2_excellent":"...","brief1_rubric2_good":"...","brief1_rubric2_satisfactory":"...","brief1_rubric2_weak":"...",
+  "brief1_rubric3_criterion":"Evidence","brief1_rubric3_weight":"25%","brief1_rubric3_excellent":"...","brief1_rubric3_good":"...","brief1_rubric3_satisfactory":"...","brief1_rubric3_weak":"...",
+  "brief1_rubric4_criterion":"Presentation","brief1_rubric4_weight":"25%","brief1_rubric4_excellent":"...","brief1_rubric4_good":"...","brief1_rubric4_satisfactory":"...","brief1_rubric4_weak":"...",
+  "brief2_course":"...","brief2_assessment":"Presentation","brief2_weighting":"20%","brief2_submission":"Week 8","brief2_clo":"CLO1","brief2_mode":"Group",
+  "brief2_purpose":"...","brief2_requirements":"...","brief2_evidence":"...",
+  "brief2_rubric1_criterion":"...","brief2_rubric1_weight":"25%","brief2_rubric1_excellent":"...","brief2_rubric1_good":"...","brief2_rubric1_satisfactory":"...","brief2_rubric1_weak":"...",
+  "brief2_rubric2_criterion":"...","brief2_rubric2_weight":"25%","brief2_rubric2_excellent":"...","brief2_rubric2_good":"...","brief2_rubric2_satisfactory":"...","brief2_rubric2_weak":"...",
+  "brief2_rubric3_criterion":"...","brief2_rubric3_weight":"25%","brief2_rubric3_excellent":"...","brief2_rubric3_good":"...","brief2_rubric3_satisfactory":"...","brief2_rubric3_weak":"...",
+  "brief2_rubric4_criterion":"...","brief2_rubric4_weight":"25%","brief2_rubric4_excellent":"...","brief2_rubric4_good":"...","brief2_rubric4_satisfactory":"...","brief2_rubric4_weak":"...",
+  "brief3_course":"...","brief3_assessment":"Case Study","brief3_weighting":"20%","brief3_submission":"Week 11","brief3_clo":"CLO3,CLO4","brief3_mode":"Group",
+  "brief3_purpose":"...","brief3_requirements":"...","brief3_evidence":"...",
+  "brief3_rubric1_criterion":"...","brief3_rubric1_weight":"...","brief3_rubric1_excellent":"...","brief3_rubric1_good":"...","brief3_rubric1_satisfactory":"...","brief3_rubric1_weak":"...",
+  "brief3_rubric2_criterion":"...","brief3_rubric2_weight":"...","brief3_rubric2_excellent":"...","brief3_rubric2_good":"...","brief3_rubric2_satisfactory":"...","brief3_rubric2_weak":"...",
+  "brief3_rubric3_criterion":"...","brief3_rubric3_weight":"...","brief3_rubric3_excellent":"...","brief3_rubric3_good":"...","brief3_rubric3_satisfactory":"...","brief3_rubric3_weak":"...",
+  "brief3_rubric4_criterion":"...","brief3_rubric4_weight":"...","brief3_rubric4_excellent":"...","brief3_rubric4_good":"...","brief3_rubric4_satisfactory":"...","brief3_rubric4_weak":"...",
+  "brief4_course":"...","brief4_assessment":"Final Assessment","brief4_weighting":"40%","brief4_submission":"Week 14","brief4_clo":"CLO2,CLO3,CLO4","brief4_mode":"Individual",
+  "brief4_purpose":"...","brief4_requirements":"...","brief4_evidence":"...",
+  "brief4_rubric1_criterion":"...","brief4_rubric1_weight":"...","brief4_rubric1_excellent":"...","brief4_rubric1_good":"...","brief4_rubric1_satisfactory":"...","brief4_rubric1_weak":"...",
+  "brief4_rubric2_criterion":"...","brief4_rubric2_weight":"...","brief4_rubric2_excellent":"...","brief4_rubric2_good":"...","brief4_rubric2_satisfactory":"...","brief4_rubric2_weak":"...",
+  "brief4_rubric3_criterion":"...","brief4_rubric3_weight":"...","brief4_rubric3_excellent":"...","brief4_rubric3_good":"...","brief4_rubric3_satisfactory":"...","brief4_rubric3_weak":"...",
+  "brief4_rubric4_criterion":"...","brief4_rubric4_weight":"...","brief4_rubric4_excellent":"...","brief4_rubric4_good":"...","brief4_rubric4_satisfactory":"...","brief4_rubric4_weak":"..."
+}
+Generate 4 assessments (60% continuous + 40% final) with full briefs and 4-criterion rubrics each.`;
+
+    default:
+      return null;
   }
 }
 
