@@ -47,31 +47,32 @@ export type ChartDefinition = {
 // ---------------------------------------------------------------------------
 const jsuAssessmentMatrix: ChartDefinition = {
   placeholder: "chart_assessment_clo_matrix",
-  caption: "Assessment Distribution Across Assessment Types by CLO",
+  caption: "Figure 1. Assessment-to-CLO weighted-mark matrix. Values use primary CLOs only.",
   build(data) {
     const requiredKeys = ["a1_clo1", "a1_clo2", "a1_clo3", "a1_clo4"];
     if (!hasAll(data, requiredKeys)) return null;
 
-    const assessments = ["A1", "A2", "A2P", "A3"];
-    const prefixes = ["a1", "a2", "a2p", "a3"];
-    const colors = [IUC.darkTeal, IUC.teal, IUC.gold, IUC.lightGold];
+    const clos = ["CLO1", "CLO2", "CLO3", "CLO4"];
+    const colors = [IUC.darkTeal, IUC.gold, IUC.teal, IUC.lightGold];
 
-    const datasets = prefixes.map((prefix, i) => ({
-      label: assessments[i],
+    // Datasets: one per CLO, stacked per assessment row
+    const weights = [
+      num(data["assess1_weight"] || data["a1_weight"] || "20"),
+      num(data["assess2_weight"] || data["a2_weight"] || "20"),
+      num(data["assess3_weight"] || data["a2p_weight"] || "20"),
+      num(data["assess4_weight"] || data["a3_weight"] || "40"),
+    ];
+    const labels = [`A1 (${weights[0]}%)`, `A2 (${weights[1]}%)`, `A2P (${weights[2]}%)`, `A3 (${weights[3]}%)`];
+
+    const datasets = clos.map((clo, ci) => ({
+      label: clo,
       data: [
-        num(data[`${prefix}_clo1`]),
-        num(data[`${prefix}_clo2`]),
-        num(data[`${prefix}_clo3`]),
-        num(data[`${prefix}_clo4`]),
+        num(data[`a1_clo${ci + 1}`]),
+        num(data[`a2_clo${ci + 1}`]),
+        num(data[`a2p_clo${ci + 1}`]),
+        num(data[`a3_clo${ci + 1}`]),
       ],
-      backgroundColor: colors[i],
-      plugins: {
-        datalabels: {
-          color: "#fff",
-          font: { weight: "bold" as const },
-          formatter: (value: number) => (value > 0 ? value : ""),
-        },
-      },
+      backgroundColor: colors[ci],
     }));
 
     return {
@@ -79,25 +80,16 @@ const jsuAssessmentMatrix: ChartDefinition = {
       height: 350,
       chart: {
         type: "horizontalBar",
-        data: {
-          labels: ["A1", "A2", "A2P", "A3"],
-          datasets,
-        },
+        data: { labels, datasets },
         options: {
-          responsive: false,
+          title: { display: true, text: "Assessment-to-CLO Weighted-Mark Matrix", fontSize: 14 },
           scales: {
-            xAxes: [{ stacked: true, ticks: { beginAtZero: true } }],
-            yAxes: [{ stacked: true }],
+            xAxes: [{ stacked: true, ticks: { beginAtZero: true }, scaleLabel: { display: true, labelString: "Weighted Marks" } }],
+            yAxes: [{ stacked: true, scaleLabel: { display: true, labelString: "Assessment" } }],
           },
           plugins: {
-            datalabels: {
-              display: true,
-              color: "#fff",
-              font: { weight: "bold" },
-              formatter: (value: number) => (value > 0 ? value : ""),
-            },
+            datalabels: { display: true, color: "#fff", font: { weight: "bold", size: 13 } },
           },
-          legend: { position: "top" },
         },
       },
     };
@@ -109,68 +101,45 @@ const jsuAssessmentMatrix: ChartDefinition = {
 // ---------------------------------------------------------------------------
 const jsuCloDistribution: ChartDefinition = {
   placeholder: "chart_clo_distribution",
-  caption: "CLO Marks Distribution (reference line at 25)",
+  caption: "Figure 2. CLO weighted-mark distribution. Dashed line = equal 25-mark share.",
   build(data) {
     const keys = ["clo1_marks", "clo2_marks", "clo3_marks", "clo4_marks"];
     if (!hasAll(data, keys)) return null;
 
     const values = keys.map((k) => num(data[k]));
+    const total = values.reduce((a, b) => a + b, 0) || 100;
+    // Embed values + percentages in labels (most reliable way in QuickChart)
+    const labels = values.map((v, i) => `CLO${i + 1} — ${v} (${Math.round((v / total) * 100)}%)`);
+    const colors = [IUC.darkTeal, IUC.gold, IUC.teal, IUC.gold];
 
     return {
       width: 600,
-      height: 320,
+      height: 350,
       chart: {
         type: "horizontalBar",
         data: {
-          labels: ["CLO1", "CLO2", "CLO3", "CLO4"],
-          datasets: [
-            {
-              label: "Marks",
-              data: values,
-              backgroundColor: IUC.teal,
-            },
-          ],
+          labels,
+          datasets: [{ label: "Weighted Marks", data: values, backgroundColor: colors }],
         },
         options: {
-          responsive: false,
-          scales: {
-            xAxes: [
-              {
-                ticks: { beginAtZero: true, max: 40 },
-              },
-            ],
-            yAxes: [{}],
-          },
-          plugins: {
-            datalabels: {
-              anchor: "end",
-              align: "right",
-              formatter: (_value: number, context: { dataIndex: number }) => {
-                const v = values[context.dataIndex];
-                const pct = ((v / 40) * 100).toFixed(0);
-                return `${v} (${pct}%)`;
-              },
-            },
-            annotation: {
-              annotations: [
-                {
-                  type: "line",
-                  mode: "vertical",
-                  scaleID: "x-axis-0",
-                  value: 25,
-                  borderColor: IUC.red,
-                  borderWidth: 2,
-                  borderDash: [6, 4],
-                  label: {
-                    content: "25",
-                    enabled: true,
-                    position: "top",
-                  },
-                },
-              ],
-            },
-          },
+          title: { display: true, text: "CLO Weighted-Mark Distribution", fontSize: 14 },
           legend: { display: false },
+          scales: {
+            xAxes: [{ ticks: { beginAtZero: true, max: 40 } }],
+          },
+          // annotation at options level (not inside plugins) for Chart.js v2
+          annotation: {
+            annotations: [{
+              type: "line",
+              mode: "vertical",
+              scaleID: "x-axis-0",
+              value: 25,
+              borderColor: "#666",
+              borderWidth: 2,
+              borderDash: [6, 4],
+              label: { content: "Equal share (25)", enabled: true, position: "top", backgroundColor: "rgba(0,0,0,0.6)" },
+            }],
+          },
         },
       },
     };
