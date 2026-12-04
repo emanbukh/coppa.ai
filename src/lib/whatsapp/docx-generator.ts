@@ -4,13 +4,49 @@
  * docxtemplater fills the DOCX template with the data.
  */
 import { readFileSync } from "node:fs";
+import { generateChartsForDocument } from "../charts";
 
 export async function generateDocxFromTemplate(
   templatePath: string,
   data: Record<string, unknown>,
+  docType?: string,
 ): Promise<Buffer> {
   const Docxtemplater = (await import("docxtemplater")).default;
   const PizZip = (await import("pizzip")).default;
+
+  // Build chart image map and inject captions if docType is provided.
+  const modules: unknown[] = [];
+  let chartMap = new Map<string, Buffer>();
+
+  if (docType) {
+    try {
+      const stringData: Record<string, string> = {};
+      for (const [k, v] of Object.entries(data)) {
+        stringData[k] = String(v ?? "");
+      }
+      const chartResults = await generateChartsForDocument(docType, stringData);
+      chartMap = new Map(chartResults.map(({ key, png, caption }) => {
+        (data as Record<string, unknown>)[`${key}_caption`] = caption;
+        return [key, png] as [string, Buffer];
+      }));
+
+      if (chartMap.size > 0) {
+        const ImageModule = (await import("docxtemplater-image-module-free")).default;
+        const imageModule = new ImageModule({
+          centered: true,
+          getImage(tagValue: string) {
+            return chartMap.get(tagValue) ?? Buffer.alloc(0);
+          },
+          getSize() {
+            return [480, 320] as [number, number];
+          },
+        });
+        modules.push(imageModule);
+      }
+    } catch {
+      // Chart generation failed — proceed without charts.
+    }
+  }
 
   const templateBuffer = readFileSync(templatePath);
   const zip = new PizZip(templateBuffer);
@@ -18,6 +54,7 @@ export async function generateDocxFromTemplate(
     paragraphLoop: true,
     linebreaks: true,
     delimiters: { start: "{", end: "}" },
+    modules,
   });
 
   doc.render(data);
@@ -87,6 +124,7 @@ export function getJsonPromptForDocType(docType: string): string {
   "clo4_id":"CLO4","clo4_statement":"...","clo4_plo":"PLO#","clo4_teaching":"...","clo4_assessment":"...",
   "cloPloMatrix":"CLO1→PLO1, CLO2→PLO8...","skill1":"Communication Skills","skill2":"...","skill3":"...",
   "sltDistribution":"Total SLT summary","specialRequirements":"string","references":"string","additionalInfo":"string",
+  "lecture_hours":"28","tutorial_hours":"14","practical_hours":"0","self_study_hours":"78",
   "findings":"Compliance findings summary"
 }`;
 
@@ -141,8 +179,14 @@ Generate detailed teaching notes for ALL 14 weeks with real academic references.
   "coverageAnalysis":"paragraph on CLO coverage percentages",
   "a1_mapping":"A1 maps CLO1 (12 marks) and CLO2 (8 marks).",
   "a2_mapping":"A2 maps CLO3 and CLO4.","a2p_mapping":"A2P maps CLO1.","a3_mapping":"A3 maps CLO2, CLO3, CLO4.",
+  "clo1_marks":"32","clo2_marks":"18","clo3_marks":"22","clo4_marks":"28",
+  "a1_clo1":"12","a1_clo2":"8","a1_clo3":"0","a1_clo4":"0",
+  "a2_clo1":"0","a2_clo2":"0","a2_clo3":"8","a2_clo4":"12",
+  "a2p_clo1":"20","a2p_clo2":"0","a2p_clo3":"0","a2p_clo4":"0",
+  "a3_clo1":"0","a3_clo2":"10","a3_clo3":"14","a3_clo4":"16",
   "conclusion":"summary paragraph","sourceDocuments":"list of source documents"
-}`;
+}
+Include weighted-mark matrix data and CLO totals for chart generation.`;
 
     case "cap":
       return `${instruction} Use these EXACT keys (the CAP template only has 3 replaceable fields — the rest is pre-formatted):
@@ -172,6 +216,7 @@ Just provide the course code, title, and proper-case title. The CAP template alr
   "wa1_topic":"Week 1 topic/CLO","wa1_activity":"Named activity with description","wa1_evidence":"Specific deliverable","wa1_tool":"Canvas/slides",
   "wa2_topic":"...","wa2_activity":"...","wa2_evidence":"...","wa2_tool":"...",
   ... (continue wa3 through wa14)
+  "face_to_face_hours":"42","independent_hours":"68","assessment_hours":"10"
 }
 Generate for ALL 14 weeks with specific named activities.`;
 
