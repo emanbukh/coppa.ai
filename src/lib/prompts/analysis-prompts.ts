@@ -51,7 +51,15 @@ export const DEPTH_REQUIREMENTS: Record<string, Record<string, FieldRequirement>
   },
 };
 
+const FEW_SHOT_FILES: Record<string, string> = {
+  jsu: "mba1113-jsu.json",
+  cqi: "mba1113-cqi.json",
+  lesson_plan: "mba1113-lesson.json",
+};
+
 function loadFewShotExample(docType: string): string {
+  const fileName = FEW_SHOT_FILES[docType];
+  if (!fileName) return "";
   try {
     const filePath = join(
       process.cwd(),
@@ -59,7 +67,7 @@ function loadFewShotExample(docType: string): string {
       "lib",
       "prompts",
       "few-shot",
-      `${docType}.json`
+      fileName,
     );
     const raw = readFileSync(filePath, "utf-8");
     return raw;

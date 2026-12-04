@@ -43,7 +43,7 @@ export async function runDocumentPipeline(
   // COMPUTE — deterministic code, no LLM
   const computed = computeDocumentData(docType, extracted, metadata);
 
-  // Pass 2: ANALYZE — uses streamChat for richer output
+  // Pass 2: ANALYZE — uses generateStructured for reliable JSON output
   const t1 = Date.now();
   const analysisPrompt = buildAnalysisPrompt(
     docType,
@@ -51,28 +51,43 @@ export async function runDocumentPipeline(
     computed as Record<string, unknown>,
   );
 
-  let analysisText = "";
-  for await (const event of provider.streamChat({
-    system: ANALYZE_SYSTEM_PROMPT,
-    messages: [{ role: "user", content: analysisPrompt + "\n\nRespond with ONLY valid JSON." }],
-  })) {
-    if (event.type === "text") analysisText += event.text;
-  }
+  // Use a permissive schema — accept any string fields the LLM returns
+  const { z } = await import("zod");
+  const analysisSchema = z.record(z.string(), z.string());
 
   let analysis: Record<string, unknown> = {};
-  try {
-    let cleaned = analysisText.trim();
-    if (cleaned.startsWith("```")) cleaned = cleaned.replace(/^```json?\n?/, "").replace(/\n?```$/, "");
-    const start = cleaned.indexOf("{");
-    const end = cleaned.lastIndexOf("}");
-    if (start !== -1 && end !== -1) {
-      analysis = JSON.parse(cleaned.slice(start, end + 1));
+  const analyzeResult = await provider.generateStructured({
+    system: ANALYZE_SYSTEM_PROMPT,
+    prompt: analysisPrompt,
+    schema: analysisSchema,
+  });
+
+  if (analyzeResult.ok) {
+    analysis = analyzeResult.data;
+    log.info("pipeline.analyze_done", { docType, ms: Date.now() - t1, keys: Object.keys(analysis).length });
+  } else {
+    log.error("pipeline.analyze_failed", { docType, reason: analyzeResult.reason, detail: analyzeResult.detail });
+    // Fallback: try streamChat as backup
+    let analysisText = "";
+    for await (const event of provider.streamChat({
+      system: ANALYZE_SYSTEM_PROMPT,
+      messages: [{ role: "user", content: analysisPrompt + "\n\nRespond with ONLY valid JSON." }],
+    })) {
+      if (event.type === "text") analysisText += event.text;
     }
-  } catch {
-    log.error("pipeline.analysis_parse_failed", { docType, raw: analysisText.slice(0, 200) });
+    try {
+      let cleaned = analysisText.trim();
+      if (cleaned.startsWith("```")) cleaned = cleaned.replace(/^```json?\n?/, "").replace(/\n?```$/, "");
+      const start = cleaned.indexOf("{");
+      const end = cleaned.lastIndexOf("}");
+      if (start !== -1 && end !== -1) {
+        analysis = JSON.parse(cleaned.slice(start, end + 1));
+      }
+    } catch {
+      log.error("pipeline.analysis_parse_failed", { docType, raw: analysisText.slice(0, 200) });
+    }
   }
   const analyzeMs = Date.now() - t1;
-  log.info("pipeline.analyze_done", { docType, ms: analyzeMs, keys: Object.keys(analysis).length });
 
   // MERGE all sources
   const flatExtracted = flattenForTemplate(extracted);
