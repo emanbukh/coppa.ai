@@ -8,7 +8,8 @@ import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
 import { randomUUID } from "node:crypto";
 import { downloadMedia, sendText, type DocumentInfo, type EvolutionConfig } from "./evolution";
-import { generateDocxFromTemplate, convertDocxToPdf, getJsonPromptForDocType, getJsonPromptPart2, getJsonPromptPart3, parseLlmJson, flattenForTemplate } from "./docx-generator";
+import { generateDocxFromTemplate, convertDocxToPdf } from "./docx-generator";
+import { runDocumentPipeline } from "../pipeline";
 
 import { log } from "@/lib/log";
 
@@ -134,72 +135,13 @@ export async function handleWhatsAppMessage(
           await sendText(config, phone, `Generating: ${task.label}...`);
           log.info("whatsapp.agent_start", { agent: task.agentId, label: task.label });
 
-          // Build system prompt — tell agent to output JSON only.
-          const sys = buildSystemPrompt(task.agentId, {
-            rulesetSummary: summariseRuleset(active.ruleset),
-            institutionContext: institutionContext + "\nOutput ONLY valid JSON. No markdown, no explanation, no code blocks.",
-          });
-
-          const jsonPrompt = getJsonPromptForDocType(task.docType);
-          const fullPrompt = `Based on this Table 4 document, generate structured data.\n\nDOCUMENT:\n${docContent}\n\n${jsonPrompt}`;
-
-          let result = "";
-          for await (const event of provider.streamChat({ system: sys, messages: [{ role: "user", content: fullPrompt }] })) {
-            if (event.type === "text") result += event.text;
-          }
-          log.info("whatsapp.agent_done", { agent: task.agentId, label: task.label, len: result.length });
-
-          // Parse JSON.
-          let jsonData = parseLlmJson(result);
-          if (!jsonData) {
-            log.error("whatsapp.json_parse_failed", { agent: task.agentId, raw: result.slice(0, 300) });
-            links.push(`${task.label}: (JSON parse failed)`); continue;
-          }
-
-          // If this doc type needs a second LLM call (e.g. lesson_plan is too large for one response)
-          const part2Prompt = getJsonPromptPart2(task.docType);
-          if (part2Prompt) {
-            log.info("whatsapp.agent_part2_start", { agent: task.agentId, label: task.label });
-            const fullPrompt2 = `Based on this Table 4 document, generate structured data.\n\nDOCUMENT:\n${docContent}\n\n${part2Prompt}`;
-
-            let result2 = "";
-            for await (const event of provider.streamChat({ system: sys, messages: [{ role: "user", content: fullPrompt2 }] })) {
-              if (event.type === "text") result2 += event.text;
-            }
-            log.info("whatsapp.agent_part2_done", { agent: task.agentId, len: result2.length });
-
-            const jsonData2 = parseLlmJson(result2);
-            if (jsonData2) {
-              jsonData = { ...jsonData, ...jsonData2 };
-              log.info("whatsapp.agent_merged_part2", { agent: task.agentId, totalKeys: Object.keys(jsonData).length });
-            } else {
-              log.error("whatsapp.json_parse_failed_part2", { agent: task.agentId, raw: result2.slice(0, 300) });
-            }
-
-            // Part 3 (if needed — e.g. lesson_plan briefs 3-4)
-            const part3Prompt = getJsonPromptPart3(task.docType);
-            if (part3Prompt) {
-              log.info("whatsapp.agent_part3_start", { agent: task.agentId });
-              const fullPrompt3 = `Based on this Table 4 document, generate structured data.\n\nDOCUMENT:\n${docContent}\n\n${part3Prompt}`;
-
-              let result3 = "";
-              for await (const event of provider.streamChat({ system: sys, messages: [{ role: "user", content: fullPrompt3 }] })) {
-                if (event.type === "text") result3 += event.text;
-              }
-              log.info("whatsapp.agent_part3_done", { agent: task.agentId, len: result3.length });
-
-              const jsonData3 = parseLlmJson(result3);
-              if (jsonData3) {
-                jsonData = { ...jsonData, ...jsonData3 };
-                log.info("whatsapp.agent_merged_part3", { agent: task.agentId, totalKeys: Object.keys(jsonData).length });
-              } else {
-                log.error("whatsapp.json_parse_failed_part3", { agent: task.agentId, raw: result3.slice(0, 300) });
-              }
-            }
-          }
-
-          // Flatten nested JSON into flat keys for template placeholders.
-          const flatData = flattenForTemplate(jsonData);
+          const pipelineResult = await runDocumentPipeline(
+            provider,
+            task.docType,
+            docContent,
+            { fileName: input.document?.fileName ?? "uploaded document", date: new Date() },
+          );
+          const flatData = pipelineResult.data;
           log.info("whatsapp.template_data", { agent: task.agentId, keys: Object.keys(flatData).length });
 
           // Fill DOCX template.
@@ -235,7 +177,7 @@ export async function handleWhatsAppMessage(
 
           await supabase.from("whatsapp_messages").insert({
             conversation_id: conversationId, institution_id: institutionId,
-            role: "assistant", agent_id: task.agentId, content: JSON.stringify(jsonData).slice(0, 5000),
+            role: "assistant", agent_id: task.agentId, content: JSON.stringify(flatData).slice(0, 5000),
             metadata: { fileId, fileName, rulesetId: active.id },
           });
         } catch (err) {
