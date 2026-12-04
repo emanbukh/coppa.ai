@@ -162,7 +162,7 @@ const cqiAttainment: ChartDefinition = {
     if (!hasAll(data, keys)) return null;
 
     const values = keys.map((k) => {
-      const raw = data[k].replace("%", "").trim();
+      const raw = data[k]!.replace("%", "").trim();
       return parseFloat(raw);
     });
 
@@ -270,7 +270,7 @@ const cqiActionStatus: ChartDefinition = {
           plugins: {
             datalabels: {
               formatter: (value: number, ctx: { chart: { data: { datasets: Array<{ data: number[] }> } } }) => {
-                const total = (ctx.chart.data.datasets[0].data as number[]).reduce(
+                const total = (ctx.chart.data.datasets[0]!.data as number[]).reduce(
                   (a: number, b: number) => a + b,
                   0
                 );
@@ -306,7 +306,7 @@ const capWeightDistribution: ChartDefinition = {
 
     const values = primaryKeys.map((pk, i) => {
       if (data[pk] !== undefined && data[pk] !== "") return num(data[pk]);
-      return num(data[fallbackKeys[i]]);
+      return num(data[fallbackKeys[i]!]);
     });
 
     if (values.every((v) => v === 0)) return null;
@@ -396,7 +396,7 @@ const table4CreditHours: ChartDefinition = {
           plugins: {
             datalabels: {
               formatter: (value: number, ctx: { chart: { data: { datasets: Array<{ data: number[] }> } } }) => {
-                const total = (ctx.chart.data.datasets[0].data as number[]).reduce(
+                const total = (ctx.chart.data.datasets[0]!.data as number[]).reduce(
                   (a: number, b: number) => a + b,
                   0
                 );

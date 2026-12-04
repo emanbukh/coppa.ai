@@ -71,10 +71,10 @@ describe("computeJsuData", () => {
     expect(result.clo4_share).toBe("28%");
 
     const totalShare =
-      parseInt(result.clo1_share) +
-      parseInt(result.clo2_share) +
-      parseInt(result.clo3_share) +
-      parseInt(result.clo4_share);
+      parseInt(result.clo1_share!) +
+      parseInt(result.clo2_share!) +
+      parseInt(result.clo3_share!) +
+      parseInt(result.clo4_share!);
     expect(totalShare).toBe(100);
   });
 

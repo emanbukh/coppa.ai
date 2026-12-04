@@ -54,7 +54,7 @@ export function computeJsuData(
 
   for (const clo of CLO_KEYS) {
     const cloSuffix = clo.toLowerCase();
-    const marks = cloTotals[clo];
+    const marks = cloTotals[clo]!;
     const sharePercent =
       grandTotal > 0 ? Math.round((marks / grandTotal) * 100) : 0;
 
