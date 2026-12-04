@@ -64,9 +64,9 @@ export async function runDocumentPipeline(
 
   if (analyzeResult.ok) {
     analysis = analyzeResult.data;
-    log.info("pipeline.analyze_done", { docType, ms: Date.now() - t1, keys: Object.keys(analysis).length });
+    log.info("pipeline.analyze_ok", { docType, ms: Date.now() - t1, keys: Object.keys(analysis).length, sampleKeys: Object.keys(analysis).slice(0, 5).join(",") });
   } else {
-    log.error("pipeline.analyze_failed", { docType, reason: analyzeResult.reason, detail: analyzeResult.detail });
+    log.error("pipeline.analyze_structured_failed", { docType, reason: analyzeResult.reason, detail: (analyzeResult.detail ?? "").slice(0, 200) });
     // Fallback: try streamChat as backup
     let analysisText = "";
     for await (const event of provider.streamChat({
@@ -93,6 +93,7 @@ export async function runDocumentPipeline(
   const flatExtracted = flattenForTemplate(extracted);
   const flatAnalysis = flattenForTemplate(analysis);
   const merged = { ...flatExtracted, ...computed, ...flatAnalysis };
+  log.info("pipeline.merge", { docType, extractKeys: Object.keys(flatExtracted).length, computeKeys: Object.keys(computed).length, analysisKeys: Object.keys(flatAnalysis).length, totalKeys: Object.keys(merged).length });
 
   // Pass 3: VALIDATE
   const t2 = Date.now();
