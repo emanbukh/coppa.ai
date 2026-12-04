@@ -264,6 +264,12 @@ const SCHEMA_MAP: Record<string, z.ZodType<unknown>> = {
   tla_plan: teachingActivitiesExtractSchema,
   assessment_plan: capExtractSchema,
   course_outline: teachingNotesExtractSchema,
+  // Short aliases used by compute/validate pipeline
+  jsu: jsuExtractSchema,
+  cqi: cqiExtractSchema,
+  teaching_activities: teachingActivitiesExtractSchema,
+  cap: capExtractSchema,
+  teaching_notes: teachingNotesExtractSchema,
 };
 
 /**
