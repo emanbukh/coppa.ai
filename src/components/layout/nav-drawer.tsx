@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/m3/icon";
 import { ScoreRing } from "@/components/m3/score-ring";
+import { ThemeToggle } from "@/components/app/theme";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/lib/actions/auth";
 
@@ -154,6 +155,7 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
           <Icon name="settings" size={24} />
           Settings
         </Link>
+        <ThemeToggle />
         {user && (
           <div className="flex items-center gap-2 rounded-full px-4 py-2">
             <div
