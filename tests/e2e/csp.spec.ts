@@ -12,10 +12,10 @@ function trackCspViolations(page: Page): string[] {
 test("no CSP violations across key pages; nonced theme script runs", async ({ page }) => {
   const violations = trackCspViolations(page);
   await page.goto("/");
-  await page.evaluate(() => localStorage.setItem("coppa-theme", "dark"));
+  await page.evaluate(() => localStorage.setItem("coursefile-theme", "dark"));
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/); // inline script executed ⇒ nonce accepted
-  await page.evaluate(() => localStorage.setItem("coppa-theme", "light"));
+  await page.evaluate(() => localStorage.setItem("coursefile-theme", "light"));
 
   await signUpWithInstitution(page, { email: uniqueEmail("csp"), name: "Cass Policy", institution: `CSP Uni ${Date.now()}` });
   await page.goto("/workspace/documents");

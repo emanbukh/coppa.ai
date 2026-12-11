@@ -16,7 +16,7 @@ async function scan(page: Page, label: string) {
 
 /** Save the theme and reload so the pre-paint init script applies it (no transitions mid-scan). */
 async function setTheme(page: Page, theme: "light" | "dark") {
-  await page.evaluate((t) => localStorage.setItem("coppa-theme", t), theme);
+  await page.evaluate((t) => localStorage.setItem("coursefile-theme", t), theme);
   await page.reload();
   await expect(page.locator("html")).toHaveClass(theme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/);
 }
