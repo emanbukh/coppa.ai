@@ -8,7 +8,7 @@ import { StatusChip } from "@/components/m3/status-chip";
 import { refreshAiModels, removeAiKey, saveAiKey, saveAiPreferences } from "@/lib/actions/ai-settings";
 import { loadAiConfig } from "@/lib/ai/config.server";
 import { toModelChoices } from "@/lib/ai/model-choices";
-import { EFFORT_LEVELS } from "@/lib/ai/models";
+import { EFFORT_LEVELS, filterUserFacingModels, resolveProviderLabel } from "@/lib/ai/models";
 import { PROVIDER_IDS, PROVIDERS } from "@/lib/ai/providers";
 import { requireMembership } from "@/lib/auth/dal";
 import { can } from "@/lib/rbac/roles";
@@ -28,6 +28,7 @@ export default async function AiSettingsPage({
   const config = await loadAiConfig(supabase, membership.institutionId);
   const encryptionReady = Boolean(process.env.COURSEFILE_ENCRYPTION_KEY);
   const connectedCount = config.connections.filter((c) => c.apiKey).length;
+  const userModels = filterUserFacingModels(config.models);
   const sp = await searchParams;
 
   return (
@@ -87,7 +88,7 @@ export default async function AiSettingsPage({
       )}
 
       <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]" data-testid="ai-connected-count">
-        {connectedCount === 0 ? "No provider connected — agents are unavailable." : `${connectedCount} provider(s) connected · ${config.models.length} models available.`}
+        {connectedCount === 0 ? "No provider connected — agents are unavailable." : `${connectedCount} provider(s) connected · ${userModels.length} models available.`}
       </p>
 
       {manage && !encryptionReady && (
@@ -227,7 +228,7 @@ export default async function AiSettingsPage({
         <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">Only owners and administrators can change API keys.</p>
       )}
 
-      {config.models.length > 0 && manage && (
+      {userModels.length > 0 && manage && (
         <Card variant="outlined" className="p-6 grid gap-4">
           <div>
             <h2 className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">Defaults</h2>
@@ -238,7 +239,7 @@ export default async function AiSettingsPage({
               <div className="grid gap-1.5">
                 <label htmlFor="ai-default-model" className="text-[14px] font-medium text-[var(--md-sys-color-on-surface-variant)]">Default model</label>
                 <select id="ai-default-model" name="defaultModel" defaultValue={config.defaultModel ?? undefined} className={selectClass}>
-                  <ModelOptions models={toModelChoices(config.models)} />
+                  <ModelOptions models={toModelChoices(userModels)} />
                 </select>
               </div>
               <div className="grid gap-1.5">
@@ -266,9 +267,9 @@ export default async function AiSettingsPage({
       <section aria-labelledby="models-heading" className="grid gap-3">
         <h2 id="models-heading" className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">
           Available models{" "}
-          <span className="text-[16px] font-normal text-[var(--md-sys-color-on-surface-variant)]">({config.models.length})</span>
+          <span className="text-[16px] font-normal text-[var(--md-sys-color-on-surface-variant)]">({userModels.length})</span>
         </h2>
-        {config.models.length === 0 ? (
+        {userModels.length === 0 ? (
           <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">Models appear here, straight from each provider, once a key is saved.</p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]">
@@ -285,9 +286,9 @@ export default async function AiSettingsPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--md-sys-color-outline-variant)]">
-                {config.models.map((m) => (
+                {userModels.map((m) => (
                   <tr key={m.key} className="hover:bg-[var(--md-sys-color-surface-container-high)]">
-                    <td className="px-4 py-3 text-[12px] text-[var(--md-sys-color-on-surface-variant)]">{PROVIDERS[m.provider].label}</td>
+                    <td className="px-4 py-3 text-[12px] text-[var(--md-sys-color-on-surface-variant)]">{resolveProviderLabel(m)}</td>
                     <td className="px-4 py-3 font-medium text-[var(--md-sys-color-on-surface)]">
                       {m.displayName}
                       {m.key === config.defaultModel && (

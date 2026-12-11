@@ -9,7 +9,7 @@ import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { loadAiConfig, modelsForRole } from "@/lib/ai/config.server";
 import { toModelChoices } from "@/lib/ai/model-choices";
-import { chooseModel } from "@/lib/ai/models";
+import { chooseModel, filterUserFacingModels } from "@/lib/ai/models";
 import { loadSkill } from "@/lib/agents/skills/loader.server";
 import { ProjectPanel } from "@/components/projects/project-panel";
 import { can } from "@/lib/rbac/roles";
@@ -121,11 +121,11 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
 
   const [loadedAi, skill] = await Promise.all([loadAiConfig(supabase, membership.institutionId), loadSkill(agent.id)]);
   const aiConfig = { ...loadedAi, models: modelsForRole(loadedAi, membership.role) };
-  const models = toModelChoices(
-    aiConfig.models.filter((m) => !/:(?:tencent|night|netra)$/.test(m.key)),
-  );
+  const filteredModels = filterUserFacingModels(aiConfig.models);
+  const models = toModelChoices(filteredModels);
   const conversationModel = conversationId ? (conversations?.find((c) => c.id === conversationId)?.model ?? null) : null;
-  const initialModel = chooseModel(aiConfig.models, conversationModel, aiConfig.defaultModel);
+  // Choose from filtered models so the initial model always appears in the dropdown.
+  const initialModel = chooseModel(filteredModels, conversationModel, aiConfig.defaultModel);
 
   return (
     <div className="flex h-[calc(100dvh-var(--appshell-topbar-height,0px))] overflow-hidden">

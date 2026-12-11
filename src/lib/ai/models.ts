@@ -116,6 +116,54 @@ export function fromCompatible(provider: ProviderId, info: CompatModelInfo): Mod
   };
 }
 
+// ---------------------------------------------------------------------------
+// User-facing model filtering & provider label resolution (J7)
+// ---------------------------------------------------------------------------
+
+/** Internal/test model patterns that should not appear in user-facing lists. */
+const INTERNAL_MODEL_PATTERNS = [
+  /\bjev-/i,       // internal test models
+  /\bseed-/i,      // internal test models
+  /:night\b/i,     // internal routing variant
+  /:netra\b/i,     // internal routing variant
+  /:tencent\b/i,   // internal routing variant
+];
+
+/** Returns true if a model id looks like an internal/test model that users should not see. */
+export function isInternalModel(id: string): boolean {
+  return INTERNAL_MODEL_PATTERNS.some((p) => p.test(id));
+}
+
+/** Filter a model list to only user-facing models (excludes internal/test variants). */
+export function filterUserFacingModels(models: ModelOption[]): ModelOption[] {
+  return models.filter((m) => !isInternalModel(m.id));
+}
+
+/**
+ * Resolve a human-readable provider label from the model id.
+ * Router providers (OpenRouter, Ariaseta) proxy models from many vendors;
+ * this inspects the model id to return the actual vendor name.
+ */
+export function resolveProviderLabel(model: ModelOption): string {
+  const def = PROVIDERS[model.provider];
+  // Only override for router/aggregator providers
+  if (model.provider !== "openrouter" && model.provider !== "ariaseta") {
+    return def.label;
+  }
+  const id = model.id.toLowerCase();
+  if (id.startsWith("gpt-") || id.startsWith("openai/") || id.startsWith("o1") || id.startsWith("o3") || id.startsWith("o4")) return "OpenAI";
+  if (id.startsWith("claude-") || id.startsWith("anthropic/")) return "Anthropic";
+  if (id.startsWith("deepseek")) return "DeepSeek";
+  if (id.startsWith("gemini") || id.startsWith("google/")) return "Google";
+  if (id.startsWith("meta-llama/") || id.startsWith("llama")) return "Meta";
+  if (id.startsWith("mistral") || id.startsWith("mistralai/")) return "Mistral";
+  if (id.startsWith("qwen")) return "Qwen";
+  if (id.startsWith("command")) return "Cohere";
+  // Fall back to the router's own label (without the parenthetical)
+  if (model.provider === "ariaseta") return "Ariaseta";
+  return "OpenRouter";
+}
+
 /** Newest first within each provider (deprecated last); providers in registry order. */
 export function sortModels(models: ModelOption[]): ModelOption[] {
   const order = Object.keys(PROVIDERS);
@@ -126,7 +174,9 @@ export function sortModels(models: ModelOption[]): ModelOption[] {
     const aVariant = a.id.includes(":") ? 1 : 0;
     const bVariant = b.id.includes(":") ? 1 : 0;
     if (aVariant !== bVariant) return aVariant - bVariant;
-    return (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || a.id.localeCompare(b.id);
+    // Newest first by createdAt; when equal or missing, reverse-alpha so higher versions
+    // (e.g. deepseek-v4.1-flash) sort before lower ones (deepseek-v4-flash).
+    return (b.createdAt ?? "").localeCompare(a.createdAt ?? "") || b.id.localeCompare(a.id);
   });
 }
 
