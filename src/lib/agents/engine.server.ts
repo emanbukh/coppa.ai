@@ -95,6 +95,7 @@ export async function* runAgentTurn(opts: TurnOptions): AsyncGenerator<EngineEve
   const toolCtx: ToolContext = {
     ...opts.toolContext,
     agentId: opts.agentId,
+    knowledgeCache: new Map(),
     consult: async (agent, task) => {
       if (consultations >= maxConsults) return `Consultation budget reached (${maxConsults} per reply). Continue with what you have.`;
       consultations += 1;

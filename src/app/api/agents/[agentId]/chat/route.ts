@@ -22,6 +22,15 @@ import { log } from "@/lib/log";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
+/** Truncate text to a conversation title: up to `max` chars, break at word boundary, add ellipsis. */
+function truncateTitle(text: string, max = 50): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut) + "\u2026";
+}
+
 const bodySchema = z.object({
   conversationId: z.uuid().optional(),
   courseId: z.uuid().optional(),
@@ -115,7 +124,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
         course_id: courseId,
         project_id: projectId,
         model: chooseModel(aiConfig.models, parsed.data.model, aiConfig.defaultModel),
-        title: message.slice(0, 80),
+        title: truncateTitle(message),
       })
       .select("id")
       .single();
@@ -187,6 +196,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
   // Skill modules are chosen from the last two user messages (follow-ups like "yes, do it" keep the same modules).
   const recentUserText = turns.filter((t) => t.role === "user").slice(-2).map((t) => t.content).join("\n");
 
+  // Pre-seed the per-turn knowledge cache so the tool does not re-fetch the same user message.
+  const knowledgeCache = new Map<string, { block: string | null; refs: { label: string; title: string }[] }>();
+  knowledgeCache.set(message.toLowerCase().trim(), { block: sources.block, refs: sources.refs });
+
   const encoder = new TextEncoder();
   const convId = conversationId;
   const stream = new ReadableStream<Uint8Array>({
@@ -213,6 +226,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/agents/[age
             conversationId: convId,
             projectId,
             modelKey: model,
+            knowledgeCache,
           },
         })) {
           if (ev.t === "text") full += ev.v;

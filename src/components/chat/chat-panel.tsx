@@ -142,6 +142,15 @@ const QUICK_ACTIONS = [
   { label: "Check consistency", prompt: "Check my project documents for consistency with each other and with the Table 4 (CLOs, PLO mapping, SLT, assessment weights, topics) and list the findings by severity." },
 ] as const;
 
+/** Truncate text to a conversation title: up to `max` chars, break at word boundary, add ellipsis. */
+function truncateTitle(text: string, max = 50): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > 20 ? cut.slice(0, lastSpace) : cut) + "…";
+}
+
 export function ChatPanel({
   agentId,
   conversationId: initialConversationId,
@@ -247,7 +256,7 @@ export function ChatPanel({
         setConversationId(newId);
         window.history.replaceState(null, "", `/workspace/agents/${agentId}?c=${newId}`);
         window.dispatchEvent(
-          new CustomEvent<ConversationCreatedDetail>(CONVERSATION_CREATED, { detail: { id: newId, title: text.slice(0, 80), courseCode: null, agentId } }),
+          new CustomEvent<ConversationCreatedDetail>(CONVERSATION_CREATED, { detail: { id: newId, title: truncateTitle(text), courseCode: null, agentId } }),
         );
       }
       const responder = res.headers.get("X-Agent-Id");

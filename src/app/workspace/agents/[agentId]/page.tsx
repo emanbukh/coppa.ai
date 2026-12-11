@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { AgentAvatar } from "@/components/agents/agent-avatar";
 import { ChatPanel, type UiMessage } from "@/components/chat/chat-panel";
-import { ConversationHistory } from "@/components/chat/conversation-history";
+import { ConversationSidebar } from "@/components/chat/conversation-sidebar";
 import { getAgent, isAgentId } from "@/lib/agents/registry";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ import { chooseModel, filterUserFacingModels } from "@/lib/ai/models";
 import { loadSkill } from "@/lib/agents/skills/loader.server";
 import { ProjectPanel } from "@/components/projects/project-panel";
 import { can } from "@/lib/rbac/roles";
-import { Icon, SearchBar } from "@/components/m3";
+import { Icon } from "@/components/m3";
 
 const storedFileSchema = z.object({
   id: z.uuid(),
@@ -150,18 +150,12 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
             New
           </Link>
         </div>
-        {/* Search */}
-        <div className="p-3">
-          <SearchBar placeholder="Search conversations…" className="w-full" />
-        </div>
-        {/* History */}
-        <div className="flex-1 overflow-y-auto">
-          <ConversationHistory
-            agentId={agent.id}
-            activeId={conversationId}
-            initial={(conversations ?? []).map((c) => ({ id: c.id, title: c.title, courseCode: c.course?.code ?? null }))}
-          />
-        </div>
+        {/* Search + History */}
+        <ConversationSidebar
+          agentId={agent.id}
+          activeId={conversationId}
+          initial={(conversations ?? []).map((c) => ({ id: c.id, title: c.title, courseCode: c.course?.code ?? null }))}
+        />
         {/* JARVIS Table 4 project panel */}
         {isJebat && (
           <div className="border-t border-[var(--md-sys-color-outline-variant)] p-3">
