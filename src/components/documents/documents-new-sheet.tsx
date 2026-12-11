@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
 import { SideSheet, TextField, Button } from "@/components/m3";
 import { createDocument } from "@/lib/actions/documents";
 import { DOCUMENT_TYPES } from "@/lib/documents/types";
@@ -18,6 +18,11 @@ interface DocumentsNewSheetProps {
 
 export function DocumentsNewSheet({ open, onClose, templates, courses }: DocumentsNewSheetProps) {
   const [state, formAction, isPending] = useActionState<FormState, FormData>(createDocument, {});
+
+  useEffect(() => {
+    if (state.message) onClose();
+  }, [state.message, onClose]);
+
   const [templateId, setTemplateId] = useState("");
   const [docType, setDocType] = useState(DOCUMENT_TYPES[0]?.id ?? "table4");
   const chosen = templates.find((t) => t.id === templateId);

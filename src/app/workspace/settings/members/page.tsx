@@ -82,7 +82,7 @@ export default async function MembersPage() {
                       <input type="hidden" name="membershipId" value={m.id} />
                     </ActionForm>
                     <details className="text-sm">
-                      <summary className="cursor-pointer text-[var(--md-sys-color-on-surface-variant)] text-[14px]">Reset 2FA</summary>
+                      <summary className="min-h-11 py-2 cursor-pointer text-[var(--md-sys-color-on-surface-variant)] text-[14px]">Reset 2FA</summary>
                       <ActionForm
                         action={resetMemberMfa}
                         submitLabel="Reset two-factor"

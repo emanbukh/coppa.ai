@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/m3/icon";
 import { Button } from "@/components/m3/button";
 import { Logo } from "@/components/app/logo";
+
+export const metadata: Metadata = {
+  title: "Pricing — coursefile.ai",
+  description: "Plans and pricing for coursefile.ai",
+};
 
 /* ------------------------------------------------------------------ */
 /*  Pricing tier card                                                  */
@@ -286,6 +292,11 @@ export default function PricingPage() {
       </main>
 
       <footer className="border-t border-[var(--md-sys-color-outline-variant)] py-6 text-center type-body-small text-[var(--md-sys-color-on-surface-variant)]">
+        <nav className="mb-3 flex justify-center gap-4">
+          <Link href="/" className="underline underline-offset-4">Home</Link>
+          <Link href="/privacy" className="underline underline-offset-4">Privacy</Link>
+          <Link href="/terms" className="underline underline-offset-4">Terms</Link>
+        </nav>
         &copy; {new Date().getFullYear()} coursefile.ai &middot; Built for Malaysian higher
         education institutions
       </footer>

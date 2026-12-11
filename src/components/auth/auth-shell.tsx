@@ -20,9 +20,9 @@ export function AuthShell({ title, description, children }: { title: string; des
         </div>
 
         <div className="flex flex-col gap-6">
-          <h2 className="text-[2.25rem] leading-[2.75rem] font-semibold text-[var(--md-sys-color-on-primary)]">
+          <p className="text-[2.25rem] leading-[2.75rem] font-semibold text-[var(--md-sys-color-on-primary)]">
             Generate 7 MQA-quality coursefiles in minutes
-          </h2>
+          </p>
           <p className="text-[1rem] leading-[1.5rem] text-[var(--md-sys-color-on-primary)] opacity-80">
             Upload your Table 4. Get Table 4 Review, Lesson Plan, JSU Analysis, Assessment Plan, and more — all scored against MQA COPPA standards.
           </p>
@@ -61,7 +61,7 @@ export function AuthShell({ title, description, children }: { title: string; des
         <div className="lg:hidden">
           <Logo />
         </div>
-        <Card className="w-full max-w-sm">
+        <Card className="w-full max-w-sm max-w-[calc(100vw-2rem)]">
           <CardHeader>
             <CardTitle>
               <h1 className="text-xl">{title}</h1>

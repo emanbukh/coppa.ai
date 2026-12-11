@@ -129,7 +129,6 @@ export function JarvisFab() {
         <div
           className="fixed inset-0 z-40 bg-black/32"
           onClick={() => setOpen(false)}
-          aria-hidden
         />
       )}
 

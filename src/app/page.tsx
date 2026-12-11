@@ -373,19 +373,19 @@ export default async function Home() {
               </p>
             </div>
             <nav className="flex flex-wrap justify-center gap-4 type-body-small text-[var(--md-sys-color-on-surface-variant)]">
-              <Link href="/pricing" className="underline-offset-4 hover:underline">
+              <Link href="/pricing" className="underline underline-offset-4">
                 Pricing
               </Link>
-              <Link href="/demo" className="underline-offset-4 hover:underline">
+              <Link href="/demo" className="underline underline-offset-4">
                 Demo
               </Link>
-              <Link href="/privacy" className="underline-offset-4 hover:underline">
+              <Link href="/privacy" className="underline underline-offset-4">
                 Privacy
               </Link>
-              <Link href="/terms" className="underline-offset-4 hover:underline">
+              <Link href="/terms" className="underline underline-offset-4">
                 Terms
               </Link>
-              <Link href="/help" className="underline-offset-4 hover:underline">
+              <Link href="/help" className="underline underline-offset-4">
                 Help
               </Link>
             </nav>

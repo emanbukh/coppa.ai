@@ -68,7 +68,7 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
       </div>
 
       {/* Nav items */}
-      <div className="flex flex-col gap-1 px-3">
+      <div className="flex flex-col gap-1 px-3 overflow-y-auto">
         {items.map((item) => (
           <Link
             key={item.href}

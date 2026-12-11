@@ -249,8 +249,8 @@ export default async function AiSettingsPage({
                   ))}
                 </select>
               </div>
-              <label className="flex items-start gap-2 text-[14px] text-[var(--md-sys-color-on-surface)] sm:col-span-2">
-                <input type="checkbox" name="memberModelChoice" defaultChecked={config.memberModelChoice} className="mt-1" />
+              <label className="min-h-11 flex items-center gap-2 text-[14px] text-[var(--md-sys-color-on-surface)] sm:col-span-2">
+                <input type="checkbox" name="memberModelChoice" defaultChecked={config.memberModelChoice} />
                 <span>
                   Members can choose any model in each chat
                   <span className="block text-[12px] text-[var(--md-sys-color-on-surface-variant)]">

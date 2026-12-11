@@ -7,6 +7,7 @@ interface FabProps {
   variant?: "primary" | "jarvis";
   href?: string;
   onClick?: () => void;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -23,12 +24,12 @@ const baseClasses =
   "transition-[background-color,box-shadow] duration-150 cursor-pointer " +
   "focus-visible:outline-3 focus-visible:outline-[var(--md-sys-color-primary)] focus-visible:outline-offset-2";
 
-export function Fab({ icon, label, variant = "primary", href, onClick, className }: FabProps) {
-  const classes = cn(baseClasses, variantStyles[variant], className);
+export function Fab({ icon, label, variant = "primary", href, onClick, disabled, className }: FabProps) {
+  const classes = cn(baseClasses, variantStyles[variant], disabled && "opacity-50 pointer-events-none", className);
 
   if (href) {
     return (
-      <a href={href} className={classes}>
+      <a href={href} className={classes} aria-disabled={disabled || undefined}>
         <Icon name={icon} size={24} />
         {label}
       </a>
@@ -36,7 +37,7 @@ export function Fab({ icon, label, variant = "primary", href, onClick, className
   }
 
   return (
-    <button type="button" onClick={onClick} className={classes}>
+    <button type="button" onClick={onClick} disabled={disabled} aria-disabled={disabled || undefined} className={classes}>
       <Icon name={icon} size={24} />
       {label}
     </button>
