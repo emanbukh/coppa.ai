@@ -401,17 +401,28 @@ export async function handleWhatsAppMessage(
         `\n\nAll documents generated as DOCX following MQA COPPA standards.\n\n` +
         `To manage your documents, sign in at:\n${input.appUrl}/login`);
 
-      // 4b. Also send DOCX files directly via WhatsApp
+      // 4b. Send PDF files via WhatsApp (previewable on mobile)
       try {
+        const { convertDocxToPdf } = await import("@/lib/whatsapp/docx-generator");
         for (const r of result.results) {
           if (r.score === 0) continue;
           const storagePath = `coursefiles/${result.eventId}/${courseCode}_${r.docType}.docx`;
           const { data: fileData, error: dlErr } = await supabase.storage.from("generated-files").download(storagePath);
           if (dlErr || !fileData) continue;
-          const buffer = Buffer.from(await fileData.arrayBuffer());
-          const base64 = buffer.toString("base64");
+          const docxBuffer = Buffer.from(await fileData.arrayBuffer());
+          let pdfBase64: string;
+          try {
+            const pdfBuffer = await convertDocxToPdf(docxBuffer);
+            pdfBase64 = pdfBuffer.toString("base64");
+          } catch {
+            // Fallback to DOCX if PDF conversion fails
+            pdfBase64 = docxBuffer.toString("base64");
+            const label = DOC_LABELS[r.docType] ?? r.docType;
+            await sendDocument(config, replyTo, pdfBase64, `${courseCode}_${r.docType}.docx`, label);
+            continue;
+          }
           const label = DOC_LABELS[r.docType] ?? r.docType;
-          await sendDocument(config, replyTo, base64, `${courseCode}_${r.docType}.docx`, label);
+          await sendDocument(config, replyTo, pdfBase64, `${courseCode}_${r.docType}.pdf`, label);
         }
       } catch (err) {
         log.warn("whatsapp.doc_send_failed", { err: err instanceof Error ? err.message : String(err) });
