@@ -60,7 +60,7 @@ export function AppShell({ children, user, recent }: AppShellProps) {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  const isJarvisPage = pathname.startsWith("/workspace/agents/jarvis");
+  const isJarvisPage = pathname.startsWith("/workspace/agents/");
 
   function withActive<T extends Omit<NavItem, "active">>(items: T[]): NavItem[] {
     return items.map((item) => ({
