@@ -131,7 +131,7 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
     <div className="flex h-[calc(100dvh-var(--appshell-topbar-height,0px))] overflow-hidden">
       {/* Conversation list sidebar */}
       <aside
-        className="hidden w-[280px] shrink-0 flex-col border-r border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] overflow-hidden sm:flex"
+        className="hidden w-[280px] shrink-0 flex-col border-r border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] overflow-hidden sm:flex"
         aria-label="Conversation history"
       >
         {/* Header */}

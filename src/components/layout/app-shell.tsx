@@ -60,6 +60,8 @@ export function AppShell({ children, user, recent }: AppShellProps) {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  const isJarvisPage = pathname.startsWith("/workspace/agents/jarvis");
+
   function withActive<T extends Omit<NavItem, "active">>(items: T[]): NavItem[] {
     return items.map((item) => ({
       ...item,
@@ -75,7 +77,7 @@ export function AppShell({ children, user, recent }: AppShellProps) {
       <div className="flex h-full flex-row">
         <NavDrawer items={withActive(NAV_ITEMS)} recent={recent} user={user} />
         <main className="min-w-0 flex-1 overflow-auto">{children}</main>
-        <JarvisFab />
+        {!isJarvisPage && <JarvisFab />}
       </div>
     );
   }
@@ -85,7 +87,7 @@ export function AppShell({ children, user, recent }: AppShellProps) {
       <div className="flex h-full flex-row">
         <NavRail items={withActive(NAV_ITEMS)} />
         <main className="min-w-0 flex-1 overflow-auto">{children}</main>
-        <JarvisFab />
+        {!isJarvisPage && <JarvisFab />}
       </div>
     );
   }
@@ -112,7 +114,7 @@ export function AppShell({ children, user, recent }: AppShellProps) {
       >
         <Icon name="edit" size={24} />
       </Link>
-      <JarvisFab />
+      {!isJarvisPage && <JarvisFab />}
     </div>
   );
 }
