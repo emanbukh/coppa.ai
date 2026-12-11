@@ -291,3 +291,8 @@ img.ProseMirror-separator {
 @media (prefers-reduced-motion: reduce) {
   .ring { animation: none; }
 }
+
+/* Hide JARVIS FAB when any dialog/modal is open (CSS fallback for instant hiding) */
+body:has([role="dialog"]:not([data-jarvis])) [data-jarvis-fab] {
+  display: none !important;
+}

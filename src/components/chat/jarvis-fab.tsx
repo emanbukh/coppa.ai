@@ -241,7 +241,10 @@ export function JarvisFab() {
       )}
 
       {/* FAB — hidden when panel open, modal/dialog open, or on mobile */}
-      <div className={cn("fixed bottom-6 right-6 z-30 max-sm:hidden", (open || modalOpen) ? "hidden" : "block")}>
+      <div
+        data-jarvis-fab=""
+        className={cn("fixed bottom-6 right-6 z-30 max-sm:hidden", (open || modalOpen) ? "hidden" : "block")}
+      >
         <Fab variant="jarvis" icon="auto_awesome" label="JARVIS" onClick={() => setOpen(true)} />
       </div>
     </>
