@@ -15,13 +15,13 @@ const SAMPLE_COURSE = {
 };
 
 const SAMPLE_DOCUMENTS = [
-  { title: "Table 4 Review", icon: "assignment_turned_in", score: 95, file: "1_Table_4_Improvement.pdf" },
-  { title: "Textbook Outline", icon: "menu_book", score: 93, file: "2_Textbook_EBook.pdf" },
-  { title: "Lesson Plan", icon: "calendar_today", score: 94, file: "3_Lesson_Plan_Course_Outline.pdf" },
-  { title: "JSU & CLO-PLO Analysis", icon: "account_tree", score: 96, file: "4_JSU_CLOPLO_Analysis.pdf" },
-  { title: "Assessment Plan", icon: "check_box", score: 92, file: "5_Course_Assessment_Plan.pdf" },
-  { title: "Teaching Activities", icon: "group", score: 95, file: "6_Teaching_Activities.pdf" },
-  { title: "CQI Report", icon: "trending_up", score: 91, file: "7_CQI_Report.pdf" },
+  { title: "Table 4 Review", icon: "assignment_turned_in", score: 94, file: "1_Table_4_Improvement.docx" },
+  { title: "Textbook Outline", icon: "menu_book", score: 87, file: "2_Textbook_EBook.docx" },
+  { title: "Lesson Plan", icon: "calendar_today", score: 83, file: "3_Lesson_Plan_Course_Outline.docx" },
+  { title: "JSU & CLO-PLO Analysis", icon: "account_tree", score: 91, file: "4_JSU_CLOPLO_Analysis.docx" },
+  { title: "Assessment Plan", icon: "check_box", score: 90, file: "5_Course_Assessment_Plan.docx" },
+  { title: "Teaching Activities", icon: "group", score: 87, file: "6_Teaching_Activities.docx" },
+  { title: "CQI Report", icon: "trending_up", score: 85, file: "7_CQI_Report.docx" },
 ];
 
 const AVG_SCORE = Math.round(
