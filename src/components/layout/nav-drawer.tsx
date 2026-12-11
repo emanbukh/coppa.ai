@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Icon } from "@/components/m3/icon";
 import { ScoreRing } from "@/components/m3/score-ring";
 import { cn } from "@/lib/utils";
+import { signOut } from "@/lib/actions/auth";
 
 export interface NavItem {
   href: string;
@@ -154,15 +155,7 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
           Settings
         </Link>
         {user && (
-          <Link
-            href="/account/security"
-            className={cn(
-              "flex h-11 items-center gap-3 rounded-full px-4",
-              "transition-colors duration-150",
-              "hover:bg-[var(--md-sys-color-surface-variant)]",
-              "focus-visible:outline-3 focus-visible:outline-offset-2",
-            )}
-          >
+          <div className="flex items-center gap-2 rounded-full px-4 py-2">
             <div
               className="size-8 shrink-0 rounded-full flex items-center justify-center text-[12px] font-medium"
               style={{
@@ -180,8 +173,24 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
                 {user.email}
               </p>
             </div>
-          </Link>
+          </div>
         )}
+        <form action={signOut}>
+          <button
+            type="submit"
+            className={cn(
+              "flex h-11 w-full items-center gap-3 rounded-full px-4",
+              "text-[14px] leading-[20px] tracking-[0.1px] font-medium",
+              "transition-colors duration-150 cursor-pointer",
+              "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]",
+              "hover:bg-[var(--md-sys-color-surface-variant)]",
+              "focus-visible:outline-3 focus-visible:outline-offset-2",
+            )}
+          >
+            <Icon name="logout" size={24} />
+            Sign out
+          </button>
+        </form>
       </div>
     </nav>
   );

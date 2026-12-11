@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/m3/icon";
 import { cn } from "@/lib/utils";
+import { signOut } from "@/lib/actions/auth";
 import type { NavItem } from "./nav-drawer";
 
 export type { NavItem };
@@ -68,8 +69,8 @@ export function NavRail({ items }: NavRailProps) {
         ))}
       </div>
 
-      {/* Settings at bottom */}
-      <div className="mb-3 flex flex-col items-center w-full px-2">
+      {/* Settings + Sign out at bottom */}
+      <div className="mb-3 flex flex-col items-center w-full px-2 gap-1">
         <Link
           href="/workspace/settings"
           className={cn(
@@ -84,6 +85,22 @@ export function NavRail({ items }: NavRailProps) {
           </div>
           <span className="text-[12px] leading-4 font-medium">Settings</span>
         </Link>
+        <form action={signOut} className="w-full">
+          <button
+            type="submit"
+            className={cn(
+              "flex flex-col items-center gap-1 w-full py-2 cursor-pointer",
+              "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]",
+              "transition-colors duration-150",
+              "focus-visible:outline-3 focus-visible:outline-offset-2",
+            )}
+          >
+            <div className="flex h-8 w-16 items-center justify-center rounded-full hover:bg-[var(--md-sys-color-surface-variant)]">
+              <Icon name="logout" size={24} />
+            </div>
+            <span className="text-[12px] leading-4 font-medium">Sign out</span>
+          </button>
+        </form>
       </div>
     </nav>
   );
