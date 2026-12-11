@@ -11,6 +11,7 @@ import { Button } from "@/components/m3/button";
 import { StatusChip } from "@/components/m3/status-chip";
 import { DriveDisconnect } from "@/components/app/drive-disconnect";
 
+export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Google Drive settings" };
 
 async function getOAuthUrl(institutionId: string): Promise<string | null> {

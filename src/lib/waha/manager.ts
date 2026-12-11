@@ -40,14 +40,28 @@ export class WahaManager {
   async createSession(sessionName: string, phoneNumber: string): Promise<{ pairingCode: string }> {
     log.info("waha: creating session", { session: sessionName, phone: phoneNumber });
 
-    // 1. Create the session
-    await this.request("POST", "/api/sessions", {
-      name: sessionName,
-      config: { phoneNumber },
-    });
+    // 1. Create or update the session (handle "already exists")
+    try {
+      await this.request("POST", "/api/sessions", {
+        name: sessionName,
+        config: { phoneNumber },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.includes("already exists")) {
+        log.info("waha: session already exists, updating", { session: sessionName });
+        await this.request("PUT", `/api/sessions/${sessionName}`, {
+          config: { phoneNumber },
+        });
+      } else {
+        throw err;
+      }
+    }
 
-    // 2. Start the session
-    await this.request("POST", `/api/sessions/${sessionName}/start`);
+    // 2. Start the session (ignore if already running)
+    try {
+      await this.request("POST", `/api/sessions/${sessionName}/start`);
+    } catch { /* session may already be running */ }
 
     // 3. Request a pairing code
     const result = await this.request<{ code: string }>(
