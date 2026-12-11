@@ -274,8 +274,16 @@ export async function runPipeline(
     for (const { docType, label } of DOC_TYPES) {
       await progress(`Generating ${label}...`);
       try {
-        // Inject trigger findings as extra context for CQI document
-        const extraContext = docType === "cqi" ? cqiTriggerContext : undefined;
+        // Inject trigger findings + student data notice as extra context for CQI document
+        const extraContext = docType === "cqi"
+          ? (cqiTriggerContext +
+            "\n\nIMPORTANT: Student performance data (marks, grades) is NOT available. " +
+            "For all student-data-dependent sections (student_performance, clo_attainment, executive_summary statistics), " +
+            "use [DATA REQUIRED] placeholders instead of fabricating data. " +
+            "Example: 'Class mean: [DATA REQUIRED — insert actual class mean]'. " +
+            "Generate the CQI structure, methodology, and action plan based on the course design analysis. " +
+            "The lecturer will fill in actual student data later.")
+          : undefined;
         const scoringResult = await generateWithScoringLoop(
           docType,
           courseContext,

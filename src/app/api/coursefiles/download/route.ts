@@ -50,17 +50,36 @@ export async function GET(request: Request) {
     return jsonError(500, "download_failed", "Could not download file.");
   }
 
-  const buffer = Buffer.from(await fileData.arrayBuffer());
-  const fileName = storagePath.split("/").pop() ?? "document.docx";
-  const contentType = fileName.endsWith(".pdf")
-    ? "application/pdf"
-    : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const docxBuffer = Buffer.from(await fileData.arrayBuffer());
+  const format = url.searchParams.get("format") ?? "docx";
+  const baseName = (storagePath.split("/").pop() ?? "document.docx").replace(/\.docx$/, "");
 
-  return new Response(buffer, {
+  if (format === "pdf") {
+    // Convert DOCX to PDF using LibreOffice headless
+    try {
+      const { promisify } = await import("node:util");
+      const { convert } = await import("libreoffice-convert");
+      const convertAsync = promisify(convert);
+      const pdfBuffer = Buffer.from(await convertAsync(docxBuffer, ".pdf", undefined));
+      return new Response(pdfBuffer, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${baseName}.pdf"`,
+          "Content-Length": String(pdfBuffer.length),
+        },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return jsonError(500, "pdf_conversion_failed", `PDF conversion failed: ${msg.slice(0, 100)}`);
+    }
+  }
+
+  // Default: return DOCX
+  return new Response(docxBuffer, {
     headers: {
-      "Content-Type": contentType,
-      "Content-Disposition": `attachment; filename="${fileName}"`,
-      "Content-Length": String(buffer.length),
+      "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "Content-Disposition": `attachment; filename="${baseName}.docx"`,
+      "Content-Length": String(docxBuffer.length),
     },
   });
 }

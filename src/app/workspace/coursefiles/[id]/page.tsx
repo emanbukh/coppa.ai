@@ -332,7 +332,14 @@ export default async function CoursefileDetailPage({
                         className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
                       >
                         <Icon name="download" size={18} />
-                        Download DOCX
+                        DOCX
+                      </a>
+                      <a
+                        href={`/api/coursefiles/download?path=${encodeURIComponent(doc.file_path)}&format=pdf`}
+                        className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-variant)]"
+                      >
+                        <Icon name="picture_as_pdf" size={18} />
+                        PDF
                       </a>
                     )
                   )}
