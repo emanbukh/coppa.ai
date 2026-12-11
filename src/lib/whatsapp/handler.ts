@@ -6,7 +6,7 @@ import { summariseRuleset } from "@/lib/academic/ruleset";
 import { loadActiveRuleset } from "@/lib/academic/active-ruleset";
 import { retrieveSources } from "@/lib/knowledge/retrieve.server";
 import { getLlmProvider, ProviderUnavailableError, type ChatTurn } from "@/lib/ai";
-import { downloadMedia, sendText, markAsRead, type DocumentInfo, type EvolutionConfig } from "./evolution";
+import { downloadMedia, sendText, sendDocument, markAsRead, type DocumentInfo, type EvolutionConfig } from "./evolution";
 
 import { log } from "@/lib/log";
 
@@ -373,7 +373,28 @@ export async function handleWhatsAppMessage(
         `Duration: ${(result.durationMs / 1000).toFixed(0)}s\n\n` +
         docList +
         (result.driveFolderUrl ? `\n\nGoogle Drive: ${result.driveFolderUrl}` : "") +
-        `\n\nView all: ${input.appUrl}/workspace/coursefiles`);
+        `\n\nTo view and download all documents, create a free account:\n${input.appUrl}/signup`);
+
+      // 4b. Send generated DOCX files directly via WhatsApp
+      try {
+        const courseCode = result.courseContext.course.code;
+        for (const r of result.results) {
+          if (!r.passed && r.score === 0) continue; // skip failed generations
+          const storagePath = `coursefiles/${result.eventId}/${courseCode}_${r.docType}.docx`;
+          const { data: fileData, error: dlErr } = await supabase.storage.from("generated-files").download(storagePath);
+          if (dlErr || !fileData) {
+            log.warn("whatsapp.doc_download_failed", { docType: r.docType, err: dlErr?.message });
+            continue;
+          }
+          const buffer = Buffer.from(await fileData.arrayBuffer());
+          const base64 = buffer.toString("base64");
+          const fileName = `${courseCode}_${r.docType}.docx`;
+          await sendDocument(config, replyTo, base64, fileName, `${r.docType} (${r.score}/100)`);
+        }
+      } catch (err) {
+        log.warn("whatsapp.doc_send_failed", { err: err instanceof Error ? err.message : String(err) });
+        // Non-fatal — summary was already sent
+      }
 
       // 5. Store messages
       await db.from("whatsapp_messages").insert({
