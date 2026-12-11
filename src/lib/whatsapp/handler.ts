@@ -318,12 +318,18 @@ export async function handleWhatsAppMessage(
       const { getMonthlyGenerationCount } = await import("@/lib/tenant/events");
       const { TIER_LIMITS } = await import("@/lib/tenant/types");
 
+      if (!institutionId) {
+        await sendText(config, replyTo,
+          "To generate coursefiles, you need an account first.\n\n" +
+          `Sign up for a free trial (2 free generations) here:\n${input.appUrl}/signup\n\n` +
+          "Once registered, send your Table 4 again and I'll process it for you.");
+        return;
+      }
+
       let tc = tenantConfig ?? await getTc(supabase, institutionId);
       if (!tc) {
         tc = await createTenantConfig(supabase, institutionId);
       }
-      // Defensive: ensure institutionId is never null (auto-created configs may have stale data).
-      if (!tc.institutionId) tc = { ...tc, institutionId };
 
       // 2. Check generation limits
       const monthlyCount = await getMonthlyGenerationCount(supabase, institutionId);
