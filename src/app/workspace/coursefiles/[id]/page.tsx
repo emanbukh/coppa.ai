@@ -336,6 +336,27 @@ export default async function CoursefileDetailPage({
                       </a>
                     )
                   )}
+                  {doc.file_path && (
+                    isFree ? (
+                      <a
+                        href="/workspace/settings/subscription"
+                        className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-surface-variant)] text-[var(--md-sys-color-on-surface-variant)]"
+                      >
+                        <Icon name="lock" size={18} />
+                        Upgrade to edit
+                      </a>
+                    ) : (
+                      <form action={`/api/coursefiles/edit?path=${encodeURIComponent(doc.file_path)}`} method="POST" className="inline">
+                        <button
+                          type="submit"
+                          className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium text-[var(--md-sys-color-primary)] cursor-pointer hover:bg-[var(--md-sys-color-surface-variant)]"
+                        >
+                          <Icon name="edit" size={18} />
+                          Edit
+                        </button>
+                      </form>
+                    )
+                  )}
                   {event?.drive_folder_url && (
                     <a
                       href={event.drive_folder_url}
