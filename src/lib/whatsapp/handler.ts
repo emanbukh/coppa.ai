@@ -390,7 +390,8 @@ export async function handleWhatsAppMessage(
       return;
 
     } catch (err) {
-      log.error("whatsapp.pipeline_failed", { err, institutionId });
+      const errMsg = err instanceof Error ? err.message : String(err);
+      log.error("whatsapp.pipeline_failed", { err: errMsg, institutionId, stack: err instanceof Error ? err.stack?.slice(0, 500) : undefined });
       try {
         await sendText(config, replyTo,
           "Sorry, something went wrong while generating your coursefiles. Please try uploading your document again.");

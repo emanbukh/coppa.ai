@@ -125,6 +125,7 @@ function createLlmCall(
   model: string,
 ): (system: string, user: string, mode?: "extract" | "generate") => Promise<string> {
   const baseUrl = resolveApiUrl();
+  log.info("pipeline: llm config", { baseUrl, model, keyPrefix: apiKey.slice(0, 8) });
   return async (system: string, user: string, mode: "extract" | "generate" = "extract"): Promise<string> => {
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
@@ -145,7 +146,8 @@ function createLlmCall(
 
     if (!res.ok) {
       const text = await res.text();
-      throw new Error(`OpenRouter API error (${res.status}): ${text}`);
+      log.error("pipeline: LLM API error", { status: res.status, body: text.slice(0, 200), model, baseUrl });
+      throw new Error(`LLM API error (${res.status}): ${text.slice(0, 100)}`);
     }
 
     const data = (await res.json()) as {
@@ -194,6 +196,7 @@ export async function runPipeline(
   const courseContext = await extractCourseContext(documentText, { llmCall });
 
   // 4. Start generation event
+  log.info("pipeline: starting generation event", { institutionId: tenantConfig.institutionId, userId, channel });
   const eventId = await startGenerationEvent(supabase, {
     institutionId: tenantConfig.institutionId,
     userId,
