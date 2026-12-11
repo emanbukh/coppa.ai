@@ -175,7 +175,16 @@ export function ChatPanel({
   const [messages, setMessages] = useState<UiMessage[]>(initialMessages.map((m) => ({ ...m, complete: true })));
   const [conversationId, setConversationId] = useState(initialConversationId);
   const [input, setInput] = useState("");
-  const [model, setModel] = useState<string | null>(initialModel ?? models[0]?.id ?? null);
+  const [model, setModel] = useState<string | null>(() => {
+    // On first render, prefer the user's localStorage choice if it is still available.
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("coppa-chat-model");
+        if (saved && models.some((m) => m.id === saved)) return saved;
+      } catch { /* SSR or private browsing */ }
+    }
+    return initialModel ?? models[0]?.id ?? null;
+  });
   const [busy, setBusy] = useState(false);
   const [hasTable4, setHasTable4] = useState(projectHasTable4);
   useEffect(() => {
@@ -186,6 +195,12 @@ export function ChatPanel({
     window.addEventListener(PROJECT_STATE_EVENT, onState);
     return () => window.removeEventListener(PROJECT_STATE_EVENT, onState);
   }, [projectId]);
+  // Persist model choice so it survives page reloads and new conversations.
+  useEffect(() => {
+    if (model) {
+      try { localStorage.setItem("coppa-chat-model", model); } catch { /* private browsing */ }
+    }
+  }, [model]);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const hydrated = useHydrated();
