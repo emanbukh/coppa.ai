@@ -17,11 +17,18 @@ export async function GET(request: Request) {
   const membership = await getActiveMembership();
   if (!membership) return jsonError(403, "no_institution", "No active institution.");
 
+  const supabase = await createClient();
+
+  // Free tier cannot download DOCX files
+  const { getTenantConfig } = await import("@/lib/tenant/config");
+  const tenantConfig = await getTenantConfig(supabase, membership.institutionId);
+  if (!tenantConfig || tenantConfig.tier === "free") {
+    return jsonError(403, "upgrade_required", "DOCX download is available on Basic and Pro plans. Upgrade at /workspace/settings/subscription");
+  }
+
   const url = new URL(request.url);
   const storagePath = url.searchParams.get("path");
   if (!storagePath) return jsonError(400, "missing_path", "Storage path is required.");
-
-  const supabase = await createClient();
 
   // Verify the document belongs to this user's institution
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

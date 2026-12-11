@@ -97,6 +97,10 @@ export default async function CoursefileDetailPage({
   const membership = await requireMembership();
   const supabase = await createClient();
 
+  const { getTenantConfig } = await import("@/lib/tenant/config");
+  const tenantConfig = await getTenantConfig(supabase, membership.institutionId);
+  const isFree = !tenantConfig || tenantConfig.tier === "free";
+
   // Tables not yet in generated types — use `as never` casts per project pattern.
   const { data: generation } = await (
     supabase
@@ -314,13 +318,23 @@ export default async function CoursefileDetailPage({
                 {/* Actions */}
                 <div className="flex items-center gap-2 flex-wrap">
                   {doc.file_path && (
-                    <a
-                      href={`/api/coursefiles/download?path=${encodeURIComponent(doc.file_path)}`}
-                      className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-                    >
-                      <Icon name="download" size={18} />
-                      Download DOCX
-                    </a>
+                    isFree ? (
+                      <a
+                        href="/workspace/settings/subscription"
+                        className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-surface-variant)] text-[var(--md-sys-color-on-surface-variant)]"
+                      >
+                        <Icon name="lock" size={18} />
+                        Upgrade to download
+                      </a>
+                    ) : (
+                      <a
+                        href={`/api/coursefiles/download?path=${encodeURIComponent(doc.file_path)}`}
+                        className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+                      >
+                        <Icon name="download" size={18} />
+                        Download DOCX
+                      </a>
+                    )
                   )}
                   {event?.drive_folder_url && (
                     <a
