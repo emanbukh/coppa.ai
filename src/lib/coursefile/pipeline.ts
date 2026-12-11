@@ -196,6 +196,9 @@ export async function runPipeline(
   const courseContext = await extractCourseContext(documentText, { llmCall });
 
   // 4. Start generation event
+  if (!tenantConfig.institutionId) {
+    throw new Error(`Pipeline: tenantConfig.institutionId is falsy (${tenantConfig.institutionId}). Config keys: ${Object.keys(tenantConfig).join(",")}`);
+  }
   log.info("pipeline: starting generation event", { institutionId: tenantConfig.institutionId, userId, channel });
   const eventId = await startGenerationEvent(supabase, {
     institutionId: tenantConfig.institutionId,

@@ -330,6 +330,11 @@ export async function handleWhatsAppMessage(
       if (!tc) {
         tc = await createTenantConfig(supabase, institutionId);
       }
+      // Defensive: ensure institutionId is never null/undefined on the config object.
+      if (!tc.institutionId) {
+        log.warn("whatsapp.tc_missing_institution_id", { tcKeys: Object.keys(tc), institutionId });
+        tc = { ...tc, institutionId };
+      }
 
       // 2. Check generation limits
       const monthlyCount = await getMonthlyGenerationCount(supabase, institutionId);
