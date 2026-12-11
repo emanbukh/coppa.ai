@@ -50,9 +50,11 @@ export function SideSheet({ open, onClose, children, title, className }: SideShe
         ref={sheetRef}
         tabIndex={-1}
         className={cn(
-          "relative flex h-full w-[400px] flex-col bg-[var(--md-sys-color-surface-container-low)]",
-          "rounded-l-[28px] shadow-xl outline-none",
+          "relative flex flex-col bg-[var(--md-sys-color-surface-container-low)]",
+          "shadow-xl outline-none",
           "translate-x-0 transition-transform duration-300",
+          // Mobile: full screen. Desktop: 400px side sheet with rounded corner.
+          "w-full h-full sm:w-[400px] sm:rounded-l-[28px]",
           className,
         )}
       >

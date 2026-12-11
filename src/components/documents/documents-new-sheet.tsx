@@ -110,8 +110,8 @@ export function DocumentsNewSheet({ open, onClose, templates, courses }: Documen
           )}
         </div>
 
-        {/* Footer */}
-        <footer className="flex justify-end gap-3 border-t border-[var(--md-sys-color-outline-variant)] px-6 py-4">
+        {/* Footer — shrink-0 keeps it visible on mobile */}
+        <footer className="flex shrink-0 justify-end gap-3 border-t border-[var(--md-sys-color-outline-variant)] px-6 py-4">
           <Button variant="text" onClick={onClose} type="button">
             Cancel
           </Button>
