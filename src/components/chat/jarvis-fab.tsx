@@ -1,14 +1,30 @@
 "use client";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, useCallback, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import { Fab, Icon, IconButton } from "@/components/m3";
 import { cn } from "@/lib/utils";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 
+/** Timeout in ms before a "Thinking..." state is treated as a failure. */
+const BUSY_TIMEOUT_MS = 30_000;
+
+/** Patterns that indicate a failed/error assistant message. */
+function isErrorMessage(content: string): boolean {
+  return (
+    /generation interrupted/i.test(content) ||
+    /response timed out/i.test(content) ||
+    /no answer received/i.test(content)
+  );
+}
+
 interface CompactMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  /** true when the stream has finished (success or error). */
+  complete?: boolean;
+  /** true when this message represents an error state. */
+  isError?: boolean;
 }
 
 export function JarvisFab() {
@@ -20,6 +36,7 @@ export function JarvisFab() {
   const [modalOpen, setModalOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const lastUserTextRef = useRef<string>("");
   useFocusTrap(panelRef, open);
 
   // Hide FAB when any dialog/modal is open in the DOM
@@ -31,6 +48,34 @@ export function JarvisFab() {
     return () => observer.disconnect();
   }, []);
   const endRef = useRef<HTMLDivElement>(null);
+
+  // Busy timeout: if busy for more than BUSY_TIMEOUT_MS, force-stop and show error
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setTimeout(() => {
+      setBusy(false);
+      setMessages((prev) => {
+        // Find the last assistant message that has no content (still "Thinking...")
+        const last = [...prev].reverse().find((m) => m.role === "assistant" && !m.content);
+        if (last) {
+          return prev.map((m) =>
+            m.id === last.id
+              ? { ...m, content: "Response timed out. Try again or switch to a different model.", complete: true, isError: true }
+              : m
+          );
+        }
+        // If there's a last assistant message with content, just mark it complete
+        const lastAssistant = [...prev].reverse().find((m) => m.role === "assistant");
+        if (lastAssistant && !lastAssistant.complete) {
+          return prev.map((m) =>
+            m.id === lastAssistant.id ? { ...m, complete: true } : m
+          );
+        }
+        return prev;
+      });
+    }, BUSY_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [busy]);
 
   // Escape to close + scroll lock
   useEffect(() => {
@@ -58,12 +103,12 @@ export function JarvisFab() {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
-  async function send() {
-    const text = input.trim();
+  const sendMessage = useCallback(async (text: string) => {
     if (!text || busy) return;
     setError(null);
     setBusy(true);
     setInput("");
+    lastUserTextRef.current = text;
     const userMsg: CompactMessage = { id: crypto.randomUUID(), role: "user", content: text };
     const replyId = crypto.randomUUID();
     setMessages((prev) => [...prev, userMsg]);
@@ -101,18 +146,69 @@ export function JarvisFab() {
               setMessages((prev) =>
                 prev.map((m) => (m.id === replyId ? { ...m, content: m.content + ev.v } : m))
               );
+            } else if (ev.t === "notice" && ev.v) {
+              // Display notices (including "Generation interrupted") as visible content
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === replyId
+                    ? {
+                        ...m,
+                        content: `${m.content}${m.content ? "\n\n" : ""}${ev.v}`,
+                        isError: isErrorMessage(ev.v ?? ""),
+                      }
+                    : m
+                )
+              );
             }
           } catch {
             // ignore malformed
           }
         }
       }
+      // Mark the reply as complete; detect error content
+      setMessages((prev) =>
+        prev.map((m) => {
+          if (m.id !== replyId) return m;
+          const hasError = m.isError || isErrorMessage(m.content);
+          return { ...m, complete: true, isError: hasError || undefined };
+        })
+      );
     } catch {
       setError("Connection lost.");
-      setMessages((prev) => prev.filter((m) => m.id !== replyId));
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === replyId
+            ? { ...m, content: m.content || "No answer received.", complete: true, isError: true }
+            : m
+        )
+      );
     } finally {
       setBusy(false);
     }
+  }, [busy]);
+
+  async function send() {
+    const text = input.trim();
+    await sendMessage(text);
+  }
+
+  function retry() {
+    const text = lastUserTextRef.current;
+    if (!text) return;
+    // Remove the last failed assistant message before retrying
+    setMessages((prev) => {
+      const lastAssistantIdx = [...prev].reverse().findIndex((m) => m.role === "assistant");
+      if (lastAssistantIdx < 0) return prev;
+      const idx = prev.length - 1 - lastAssistantIdx;
+      const msg = prev[idx];
+      if (msg?.isError) {
+        // Also remove the user message right before it
+        const userIdx = idx - 1;
+        return prev.filter((_, i) => i !== idx && i !== userIdx);
+      }
+      return prev;
+    });
+    void sendMessage(text);
   }
 
   function onKeyDown(e: ReactKeyboardEvent<HTMLTextAreaElement>) {
@@ -196,17 +292,37 @@ export function JarvisFab() {
                     "max-w-[80%] px-3 py-2 type-body-medium",
                     m.role === "user"
                       ? "rounded-[10px_10px_3px_10px] bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]"
-                      : "rounded-[3px_10px_10px_10px] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)]"
+                      : m.isError
+                        ? "rounded-[3px_10px_10px_10px] bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)]"
+                        : "rounded-[3px_10px_10px_10px] bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)]"
                   )}
                 >
                   {m.content || (
                     <span className="animate-pulse text-[var(--md-sys-color-on-surface-variant)]">Thinking…</span>
                   )}
+                  {/* Retry button on failed messages */}
+                  {m.role === "assistant" && m.isError && m.complete && (
+                    <div className="mt-2 border-t border-[var(--md-sys-color-outline-variant)] pt-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={retry}
+                        className="inline-flex h-6 items-center gap-1 rounded-md border border-[var(--md-sys-color-outline-variant)] px-1.5 type-label-small text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] disabled:opacity-50 transition-colors"
+                      >
+                        <Icon name="refresh" size={18} aria-hidden />
+                        Retry
+                      </button>
+                    </div>
+                  )}
+                  {/* Copy button only on successful, complete assistant messages with enough content */}
+                  {m.role === "assistant" && m.complete && !m.isError && m.content.trim().length > 40 && (
+                    <CopyButton content={m.content} />
+                  )}
                 </div>
               </div>
             ))}
             {error && (
-              <p className="type-body-small text-[var(--md-sys-color-error)] text-center">{error}</p>
+              <p className="type-body-small text-[var(--md-sys-color-error)] text-center" role="alert">{error}</p>
             )}
             <div ref={endRef} />
           </div>
@@ -253,5 +369,27 @@ export function JarvisFab() {
         <Fab variant="jarvis" icon="auto_awesome" label="JARVIS" onClick={() => setOpen(true)} />
       </div>
     </>
+  );
+}
+
+/** Inline copy button for successful assistant messages in the compact widget. */
+function CopyButton({ content }: { content: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-2 border-t border-[var(--md-sys-color-outline-variant)] pt-2">
+      <button
+        type="button"
+        className="inline-flex h-6 items-center gap-1 rounded-md border border-[var(--md-sys-color-outline-variant)] px-1.5 type-label-small text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] transition-colors"
+        onClick={() => {
+          void navigator.clipboard.writeText(content).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          });
+        }}
+      >
+        <Icon name={copied ? "check" : "content_copy"} size={18} aria-hidden />
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
   );
 }
