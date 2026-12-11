@@ -347,7 +347,10 @@ export async function handleWhatsAppMessage(
         return;
       }
 
-      // 3. Run pipeline
+      // 3. Run pipeline — only send one "generating" message, suppress all progress
+      await sendText(config, replyTo,
+        `Generating 7 coursefiles for your Table 4. This takes about 20-30 minutes. I'll send you the documents when ready.`);
+
       const { runPipeline } = await import("@/lib/coursefile/pipeline");
       const result = await runPipeline({
         documentText: documentText.slice(0, 25000),
@@ -355,45 +358,63 @@ export async function handleWhatsAppMessage(
         userId: contact!.id,
         channel: "whatsapp",
         supabase,
-        onProgress: async (message) => {
-          await sendText(config, replyTo, message);
-        },
+        // Suppress all progress messages — we only send start + final output
+        onProgress: async () => {},
       });
 
-      // 4. Send final summary
-      const docList = result.results
-        .map(r => `${r.passed ? "\u2713" : "\u26A0"} ${r.docType}: ${r.score}/100`)
-        .join("\n");
+      // 4. Build download links from Supabase Storage (signed URLs, 7 days)
+      const DOC_LABELS: Record<string, string> = {
+        table4: "Table 4 (Improvement)",
+        textbook: "Textbook / E-Book",
+        lesson_plan: "Lesson Plan & Course Outline",
+        jsu: "JSU, CLO-PLO Analysis",
+        cap: "Course Assessment Plan",
+        teaching_activities: "Teaching Activities",
+        cqi: "CQI Report",
+      };
 
+      const courseCode = result.courseContext.course.code;
+      const docLines: string[] = [];
+      let docNum = 1;
+
+      for (const r of result.results) {
+        if (r.score === 0) continue; // skip failed generations
+        const storagePath = `coursefiles/${result.eventId}/${courseCode}_${r.docType}.docx`;
+        const { data: signedData } = await supabase.storage
+          .from("generated-files")
+          .createSignedUrl(storagePath, 7 * 24 * 60 * 60); // 7 days
+        const label = DOC_LABELS[r.docType] ?? r.docType;
+        if (signedData?.signedUrl) {
+          docLines.push(`${docNum}. ${label}:\n${signedData.signedUrl}`);
+        } else {
+          docLines.push(`${docNum}. ${label}: (file not available)`);
+        }
+        docNum++;
+      }
+
+      const today = new Date().toISOString().split("T")[0];
       await sendText(config, replyTo,
-        `COURSEFILE.AI \u2014 COMPLETE\n` +
-        `Course: ${result.courseContext.course.code} \u2014 ${result.courseContext.course.name}\n` +
-        `Quality: avg ${result.avgScore}/100\n` +
-        `Cost: RM${result.costMyr.toFixed(2)}\n` +
-        `Duration: ${(result.durationMs / 1000).toFixed(0)}s\n\n` +
-        docList +
-        (result.driveFolderUrl ? `\n\nGoogle Drive: ${result.driveFolderUrl}` : "") +
-        `\n\nTo view and download all documents, create a free account:\n${input.appUrl}/signup`);
+        `COURSEFILE.AI \u2014 COMPLETE OUTPUT\n` +
+        `Document: ${input.document.fileName ?? "Table 4"}\n` +
+        `Date: ${today}\n\n` +
+        docLines.join("\n\n") +
+        `\n\nAll documents generated as DOCX following MQA COPPA standards.\n\n` +
+        `To manage your documents, sign in at:\n${input.appUrl}/login`);
 
-      // 4b. Send generated DOCX files directly via WhatsApp
+      // 4b. Also send DOCX files directly via WhatsApp
       try {
-        const courseCode = result.courseContext.course.code;
         for (const r of result.results) {
-          if (!r.passed && r.score === 0) continue; // skip failed generations
+          if (r.score === 0) continue;
           const storagePath = `coursefiles/${result.eventId}/${courseCode}_${r.docType}.docx`;
           const { data: fileData, error: dlErr } = await supabase.storage.from("generated-files").download(storagePath);
-          if (dlErr || !fileData) {
-            log.warn("whatsapp.doc_download_failed", { docType: r.docType, err: dlErr?.message });
-            continue;
-          }
+          if (dlErr || !fileData) continue;
           const buffer = Buffer.from(await fileData.arrayBuffer());
           const base64 = buffer.toString("base64");
-          const fileName = `${courseCode}_${r.docType}.docx`;
-          await sendDocument(config, replyTo, base64, fileName, `${r.docType} (${r.score}/100)`);
+          const label = DOC_LABELS[r.docType] ?? r.docType;
+          await sendDocument(config, replyTo, base64, `${courseCode}_${r.docType}.docx`, label);
         }
       } catch (err) {
         log.warn("whatsapp.doc_send_failed", { err: err instanceof Error ? err.message : String(err) });
-        // Non-fatal — summary was already sent
       }
 
       // 5. Store messages
