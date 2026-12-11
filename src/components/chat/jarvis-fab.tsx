@@ -16,8 +16,18 @@ export function JarvisFab() {
   const [busy, setBusy] = useState(false);
   const [messages, setMessages] = useState<CompactMessage[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Hide FAB when any dialog/modal is open in the DOM
+  useEffect(() => {
+    const check = () => setModalOpen(!!document.querySelector("[role='dialog']:not([data-jarvis])"));
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
   const endRef = useRef<HTMLDivElement>(null);
 
   // Escape to close
@@ -122,6 +132,7 @@ export function JarvisFab() {
         <div
           ref={panelRef}
           role="dialog"
+          data-jarvis=""
           aria-label="JARVIS quick chat"
           aria-modal="true"
           className={cn(
@@ -229,9 +240,8 @@ export function JarvisFab() {
         </div>
       )}
 
-      {/* FAB — hidden when panel is open; hidden on mobile where JARVIS is in the bottom nav.
-          z-30 so side sheets (z-50) and modals render above it. */}
-      <div className={cn("fixed bottom-6 right-6 z-30 max-sm:hidden", open ? "hidden" : "block")}>
+      {/* FAB — hidden when panel open, modal/dialog open, or on mobile */}
+      <div className={cn("fixed bottom-6 right-6 z-30 max-sm:hidden", (open || modalOpen) ? "hidden" : "block")}>
         <Fab variant="jarvis" icon="auto_awesome" label="JARVIS" onClick={() => setOpen(true)} />
       </div>
     </>
