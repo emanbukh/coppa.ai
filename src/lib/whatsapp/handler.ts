@@ -322,6 +322,8 @@ export async function handleWhatsAppMessage(
       if (!tc) {
         tc = await createTenantConfig(supabase, institutionId);
       }
+      // Defensive: ensure institutionId is never null (auto-created configs may have stale data).
+      if (!tc.institutionId) tc = { ...tc, institutionId };
 
       // 2. Check generation limits
       const monthlyCount = await getMonthlyGenerationCount(supabase, institutionId);
@@ -382,10 +384,10 @@ export async function handleWhatsAppMessage(
       return;
 
     } catch (err) {
-      log.error("whatsapp.pipeline_failed", { err });
+      log.error("whatsapp.pipeline_failed", { err, institutionId });
       try {
         await sendText(config, replyTo,
-          `Generation error: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}\n\nPlease try again.`);
+          "Sorry, something went wrong while generating your coursefiles. Please try uploading your document again.");
       } catch { /* ignore */ }
       return;
     }
