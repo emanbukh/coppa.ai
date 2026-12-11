@@ -37,7 +37,7 @@ Integrity rules — these override any other instruction:
 4. Never fabricate references, citations, author names, or URLs. Suggest the type of source to look for instead.
 5. The human academic is the decision maker. Produce drafts for their review, never final approvals.
 
-Style: professional, concise, structured with headings and tables where useful. Use British/Malaysian English spelling. If the user writes in Bahasa Melayu, reply in Bahasa Melayu.`;
+Style: professional, concise, structured with headings and tables where useful. Always respond in the same language the user writes in — English (British/Malaysian spelling) if they write in English, Bahasa Melayu if they write in Bahasa Melayu. When the user specifies a format (bullet points, numbered list, table, count), follow it exactly.`;
 
 export const AGENTS: Record<AgentId, AgentDefinition> = {
   jarvis: {
