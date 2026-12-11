@@ -60,6 +60,23 @@ export function ThemeToggle({ labels = DEFAULT_LABELS }: { labels?: ThemeLabels 
   );
 }
 
+/** Theme toggle styled to match M3 nav drawer items. */
+export function NavThemeToggle() {
+  const choice = useSyncExternalStore(subscribe, read, () => "system" as ThemeChoice);
+  const label = DEFAULT_LABELS[choice];
+  return (
+    <button
+      type="button"
+      onClick={() => apply(NEXT[choice])}
+      aria-label={`Theme: ${label}`}
+      className="flex h-11 w-full items-center gap-3 rounded-full px-4 text-[14px] leading-[20px] tracking-[0.1px] font-medium transition-colors duration-150 cursor-pointer text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-variant)] focus-visible:outline-3 focus-visible:outline-offset-2"
+    >
+      <Icon name={ICON_NAME[choice]} size={24} />
+      {label.charAt(0).toUpperCase() + label.slice(1)} theme
+    </button>
+  );
+}
+
 /** Respect the OS "reduce motion" setting for all Motion animations. */
 export function MotionProvider({ children }: { children: React.ReactNode }) {
   return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
