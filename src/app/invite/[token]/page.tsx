@@ -17,9 +17,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       <Logo />
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>
-            <h1 className="text-xl">You have been invited</h1>
-          </CardTitle>
+          <CardTitle className="text-xl">You have been invited</CardTitle>
           <CardDescription>Join your colleagues&apos; coursefile.ai workspace.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3">

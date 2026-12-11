@@ -24,7 +24,7 @@ export function Button({ variant = "filled", size = "default", icon, children, c
     "text-[14px] leading-[20px] tracking-[0.1px] font-medium",
     "transition-[background-color,box-shadow] duration-150",
     "focus-visible:outline-3 focus-visible:outline-[var(--md-sys-color-primary)] focus-visible:outline-offset-2",
-    "disabled:opacity-38 disabled:pointer-events-none",
+    "disabled:opacity-38 disabled:pointer-events-none active:scale-[0.98]",
     size === "default" ? "h-10 px-6" : "h-8 px-4 text-[12px]",
     icon ? (size === "default" ? "pl-4" : "pl-3") : "",
     variantStyles[variant],

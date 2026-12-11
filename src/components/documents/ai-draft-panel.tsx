@@ -108,7 +108,7 @@ export function AiDraftPanel({
         </p>
       )}
       {draft && (
-        <div className="grid gap-3" aria-label="Draft preview">
+        <div className="grid gap-3" role="region" aria-label="Draft preview">
           <p className="text-xs text-muted-foreground">
             Preview from {draft.agent}. Applying saves it as a new version; earlier versions stay in history.
           </p>

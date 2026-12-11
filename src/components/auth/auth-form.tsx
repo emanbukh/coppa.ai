@@ -64,7 +64,7 @@ export function AuthForm({ mode, next, labels: l }: { mode: "login" | "signup"; 
         {mode === "signup" && (
           <div className="grid gap-2">
             <Label htmlFor="fullName">{l.fullName}</Label>
-            <Input id="fullName" name="fullName" autoComplete="name" required />
+            <Input id="fullName" name="fullName" autoComplete="name" minLength={2} required />
           </div>
         )}
         {mode === "signup" && (

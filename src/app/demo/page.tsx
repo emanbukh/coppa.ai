@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon } from "@/components/m3/icon";
 import { Button } from "@/components/m3/button";
 import { ScoreRing } from "@/components/m3/score-ring";
 import { Logo } from "@/components/app/logo";
+
+export const metadata: Metadata = {
+  title: "Demo — coursefile.ai",
+  description: "See coursefile.ai in action with a real MBA1123 generation",
+};
 
 /* ------------------------------------------------------------------ */
 /*  Demo sample data — MBA1123 Accounting and Finance                  */

@@ -85,7 +85,7 @@ export function ReviewPanel({
             <p className="text-xs text-muted-foreground">You wrote, edited or submitted this document, so another reviewer must decide.</p>
           )}
           {(canEdit || isAuthorOrSubmitter) && (
-            <ActionForm action={withdrawFromReview} submitLabel="Withdraw" variant="ghost" size="sm">
+            <ActionForm action={withdrawFromReview} submitLabel="Withdraw" variant="ghost" size="sm" ariaLabel="Withdraw from review">
               {hidden}
             </ActionForm>
           )}

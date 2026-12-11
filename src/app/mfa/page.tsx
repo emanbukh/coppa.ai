@@ -30,9 +30,7 @@ export default async function MfaPage({ searchParams }: PageProps<"/mfa">) {
       <Logo />
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>
-            <h1 className="text-xl">Two-factor verification</h1>
-          </CardTitle>
+          <CardTitle className="text-xl">Two-factor verification</CardTitle>
           <CardDescription>Enter the 6-digit code from your authenticator app.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">

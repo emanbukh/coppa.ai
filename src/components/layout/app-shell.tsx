@@ -46,7 +46,7 @@ interface AppShellProps {
 
 export function AppShell({ children, user, recent }: AppShellProps) {
   const pathname = usePathname();
-  const [navMode, setNavMode] = useState<NavMode>("drawer");
+  const [navMode, setNavMode] = useState<NavMode | null>(null);
 
   useEffect(() => {
     function handleResize() {
@@ -72,6 +72,14 @@ export function AppShell({ children, user, recent }: AppShellProps) {
     }));
   }
 
+  if (!navMode) {
+    return (
+      <div className="flex h-full">
+        <main className="min-w-0 flex-1 overflow-auto">{children}</main>
+      </div>
+    );
+  }
+
   if (navMode === "drawer") {
     return (
       <div className="flex h-full flex-row">
@@ -95,7 +103,7 @@ export function AppShell({ children, user, recent }: AppShellProps) {
   // Mobile: bar mode
   return (
     <div className="flex h-full flex-col">
-      <main className="min-w-0 flex-1 overflow-auto pb-20">{children}</main>
+      <main className="min-w-0 flex-1 overflow-auto pb-24">{children}</main>
       <NavBar items={withActive(MOBILE_NAV_ITEMS)} />
       {/* Floating FAB above bottom nav on mobile — left side to avoid JARVIS FAB on right */}
       <Link

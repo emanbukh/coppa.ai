@@ -61,8 +61,8 @@ export function ActionForm({
     >
       {children}
       {confirmMessage && (
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input type="checkbox" name="confirm" required /> {confirmMessage}
+        <label htmlFor="confirm" className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input type="checkbox" id="confirm" name="confirm" required /> {confirmMessage}
         </label>
       )}
       <div className={cn("flex flex-wrap items-center gap-2", readOnly && "hidden")}>

@@ -76,7 +76,7 @@ function ExportButtons({ message, agentId, conversationId }: { message: UiMessag
     "inline-flex h-6 items-center gap-1 rounded-md border border-[var(--md-sys-color-outline-variant)] px-1.5 type-label-small text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container-high)] hover:text-[var(--md-sys-color-on-surface)] disabled:opacity-50 transition-colors";
   return (
     <div className="mt-2 grid gap-2 border-t border-[var(--md-sys-color-outline-variant)] pt-2">
-      <div className="flex flex-wrap gap-1.5" aria-label="Answer actions">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Answer actions">
         <button
           type="button"
           className={btn}

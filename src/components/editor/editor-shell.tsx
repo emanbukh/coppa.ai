@@ -109,9 +109,7 @@ export function EditorShell({
 
         {/* Drag divider */}
         <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Panel divider"
+          aria-hidden="true"
           className="w-1 shrink-0 bg-[var(--md-sys-color-outline-variant)]"
         />
 
