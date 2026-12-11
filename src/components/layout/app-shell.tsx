@@ -95,11 +95,11 @@ export function AppShell({ children, user, recent }: AppShellProps) {
     <div className="flex h-full flex-col">
       <main className="min-w-0 flex-1 overflow-auto pb-20">{children}</main>
       <NavBar items={withActive(MOBILE_NAV_ITEMS)} />
-      {/* Floating FAB above bottom nav on mobile */}
+      {/* Floating FAB above bottom nav on mobile — left side to avoid JARVIS FAB on right */}
       <Link
         href="/workspace/coursefiles/new"
         className={cn(
-          "fixed bottom-[5.5rem] right-4 z-40",
+          "fixed bottom-[5.5rem] left-4 z-40",
           "flex h-14 w-14 items-center justify-center rounded-full shadow-lg",
           "transition-[background-color,box-shadow] duration-150",
           "focus-visible:outline-3 focus-visible:outline-offset-2",

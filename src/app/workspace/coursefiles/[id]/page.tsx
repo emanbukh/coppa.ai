@@ -315,18 +315,16 @@ export default async function CoursefileDetailPage({
                 <div className="flex items-center gap-2 flex-wrap">
                   {doc.file_path && (
                     <a
-                      href={doc.file_path}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={`/api/coursefiles/download?path=${encodeURIComponent(doc.file_path)}`}
                       className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
                     >
                       <Icon name="download" size={18} />
                       Download DOCX
                     </a>
                   )}
-                  {doc.file_path && (
+                  {event?.drive_folder_url && (
                     <a
-                      href={doc.file_path}
+                      href={event.drive_folder_url}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex h-8 items-center gap-2 rounded-[20px] px-4 text-[12px] font-medium text-[var(--md-sys-color-primary)]"

@@ -1,0 +1,59 @@
+import "server-only";
+import { getCurrentUser, getActiveMembership } from "@/lib/auth/dal";
+import { createClient } from "@/lib/supabase/server";
+import { jsonError } from "@/lib/http/errors";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/coursefiles/download?path=coursefiles/...&format=docx
+ * Downloads a generated coursefile from Supabase Storage.
+ * Requires authenticated user with membership in the institution that owns the file.
+ */
+export async function GET(request: Request) {
+  const user = await getCurrentUser();
+  if (!user) return jsonError(401, "unauthenticated", "Sign in required.");
+
+  const membership = await getActiveMembership();
+  if (!membership) return jsonError(403, "no_institution", "No active institution.");
+
+  const url = new URL(request.url);
+  const storagePath = url.searchParams.get("path");
+  if (!storagePath) return jsonError(400, "missing_path", "Storage path is required.");
+
+  const supabase = await createClient();
+
+  // Verify the document belongs to this user's institution
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: doc } = await (supabase as any)
+    .from("coursefile_documents")
+    .select("id, institution_id, title, file_format")
+    .eq("file_path", storagePath)
+    .eq("institution_id", membership.institutionId)
+    .maybeSingle();
+
+  if (!doc) return jsonError(404, "not_found", "Document not found.");
+
+  // Download from Supabase Storage
+  const { data: fileData, error: dlErr } = await supabase.storage
+    .from("generated-files")
+    .download(storagePath);
+
+  if (dlErr || !fileData) {
+    return jsonError(500, "download_failed", "Could not download file.");
+  }
+
+  const buffer = Buffer.from(await fileData.arrayBuffer());
+  const fileName = storagePath.split("/").pop() ?? "document.docx";
+  const contentType = fileName.endsWith(".pdf")
+    ? "application/pdf"
+    : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+  return new Response(buffer, {
+    headers: {
+      "Content-Type": contentType,
+      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Content-Length": String(buffer.length),
+    },
+  });
+}
