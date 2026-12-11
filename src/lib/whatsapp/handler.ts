@@ -13,6 +13,30 @@ import { log } from "@/lib/log";
 const HISTORY_LIMIT = 30;
 const MAX_DOC_BYTES = 10 * 1024 * 1024;
 
+/** Strip markdown formatting that doesn't render on WhatsApp. */
+function stripMarkdownForWhatsApp(text: string): string {
+  return text
+    // Remove markdown tables: lines with |---|
+    .replace(/^\|[-: |]+\|$/gm, "")
+    // Convert table rows to simple text: | A | B | C | → A — B — C
+    .replace(/^\|(.+)\|$/gm, (_match, inner: string) =>
+      inner.split("|").map((c: string) => c.trim()).filter(Boolean).join(" — "))
+    // Remove markdown headers: ## Title → Title
+    .replace(/^#{1,6}\s+/gm, "")
+    // Remove bold/italic markers: **text** → text, *text* → text
+    .replace(/\*{1,3}([^*]+)\*{1,3}/g, "$1")
+    // Remove code blocks
+    .replace(/```[\s\S]*?```/g, (block) =>
+      block.replace(/```\w*\n?/g, "").replace(/```/g, "").trim())
+    // Remove inline code backticks
+    .replace(/`([^`]+)`/g, "$1")
+    // Convert markdown links: [text](url) → text (url)
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)")
+    // Collapse multiple blank lines to max 2
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 interface HandleMessageInput {
   phone: string;
   /** Original remoteJid for replying (handles @lid format). Falls back to phone if not provided. */
@@ -382,7 +406,7 @@ export async function handleWhatsAppMessage(
 
   const system = buildSystemPrompt(effectiveAgent, {
     rulesetSummary: summariseRuleset(active.ruleset),
-    institutionContext: institutionContext + "\nKeep responses concise — this is a mobile chat interface.",
+    institutionContext: institutionContext + "\n\n⚠️ WHATSAPP FORMATTING RULES (strict):\n- Do NOT use markdown tables, headers (#), or bold (**). They render as raw text on WhatsApp.\n- Use short paragraphs separated by blank lines.\n- Use simple numbered lists (1. 2. 3.) or bullet points (•) sparingly.\n- Use emoji for visual emphasis instead of formatting.\n- Keep replies under 500 words — this is a mobile chat.\n- Be conversational and direct, like a knowledgeable colleague texting.",
     delegatedBy: effectiveAgent !== "jarvis" ? "jarvis" : undefined,
   });
 
@@ -399,7 +423,7 @@ export async function handleWhatsAppMessage(
     else { log.error("whatsapp.llm_error", { err, agent: effectiveAgent }); reply = "Error processing your message. Please try again."; }
   }
 
-  const cleanReply = reply.replace(/\[GENERATE_PDF\]/g, "").trim();
+  const cleanReply = stripMarkdownForWhatsApp(reply.replace(/\[GENERATE_PDF\]/g, "").trim());
 
   await db.from("whatsapp_messages").insert({
     conversation_id: conversationId, institution_id: institutionId,
