@@ -107,7 +107,7 @@ export function AppShell({ children, user, recent }: AppShellProps) {
       <NavBar items={withActive(MOBILE_NAV_ITEMS)} />
       {/* Floating FAB above bottom nav on mobile — left side to avoid JARVIS FAB on right */}
       <Link
-        href="/workspace/coursefiles/new"
+        href="/workspace/upload"
         className={cn(
           "fixed bottom-[5.5rem] left-4 z-40",
           "flex h-14 w-14 items-center justify-center rounded-full shadow-lg",

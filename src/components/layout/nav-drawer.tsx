@@ -51,7 +51,7 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
       {/* Extended FAB — New Coursefile */}
       <div className="px-4 pb-4">
         <Link
-          href="/workspace/coursefiles/new"
+          href="/workspace/upload"
           className={cn(
             "inline-flex h-12 w-full items-center gap-3 rounded-full px-5 shadow-md",
             "text-[14px] leading-[20px] tracking-[0.1px] font-medium whitespace-nowrap",

@@ -20,7 +20,7 @@ export function NavRail({ items }: NavRailProps) {
       {/* FAB icon-only */}
       <div className="mt-4 mb-2">
         <Link
-          href="/workspace/coursefiles/new"
+          href="/workspace/upload"
           className={cn(
             "flex h-14 w-14 items-center justify-center rounded-full shadow-md",
             "transition-[background-color,box-shadow] duration-150",
