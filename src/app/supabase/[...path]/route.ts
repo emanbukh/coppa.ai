@@ -22,14 +22,15 @@ async function handler(request: Request, { params }: { params: Promise<{ path: s
   const headers = new Headers();
   // Only forward essential headers — NOT cookies (they cause "header too large" on Kong)
   headers.set("host", targetUrl.host);
-  const contentType = request.headers.get("content-type");
-  if (contentType) headers.set("content-type", contentType);
-  const authorization = request.headers.get("authorization");
-  if (authorization) headers.set("authorization", authorization);
+  // Forward headers that PostgREST/Supabase needs
+  for (const name of ["content-type", "authorization", "accept", "prefer", "range", "x-client-info"]) {
+    const value = request.headers.get(name);
+    if (value) headers.set(name, value);
+  }
   // Kong requires the apikey header
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (anonKey) headers.set("apikey", anonKey);
-  // Forward apikey if client sent it
+  // Forward apikey if client sent it (overrides default anon key)
   const clientApiKey = request.headers.get("apikey");
   if (clientApiKey) headers.set("apikey", clientApiKey);
 
