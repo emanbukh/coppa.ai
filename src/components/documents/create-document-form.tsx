@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { createDocument } from "@/lib/actions/documents";
 import type { FormState } from "@/lib/actions/auth";
 import { DOCUMENT_TYPES } from "@/lib/documents/types";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export interface TemplateOption {
   id: string;
@@ -21,6 +22,7 @@ const selectClass = "h-8 w-full rounded-lg border bg-background px-2 text-sm";
 
 export function CreateDocumentForm({ templates, courses }: { templates: TemplateOption[]; courses: CourseOption[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createDocument, {});
+  const hydrated = useHydrated();
   const [templateId, setTemplateId] = useState("");
   const [docType, setDocType] = useState(DOCUMENT_TYPES[0]!.id);
   const chosen = templates.find((t) => t.id === templateId);
@@ -78,7 +80,7 @@ export function CreateDocumentForm({ templates, courses }: { templates: Template
         <p className="text-xs text-muted-foreground">Linking a course enables CLO checks and course-aware AI drafting.</p>
       </div>
       <div className="flex items-end">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || !hydrated}>
           {pending ? "Creating…" : "Create document"}
         </Button>
       </div>

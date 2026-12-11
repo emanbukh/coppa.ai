@@ -44,7 +44,6 @@ export function CoursefileFilterBar({ generations }: Props) {
           selected={filter === "needs_review"}
           onClick={() => setFilter("needs_review")}
         />
-        <IconButton icon="sort" label="Sort" className="ml-auto" />
       </div>
 
       {/* Grid or empty state */}

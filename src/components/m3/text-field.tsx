@@ -10,7 +10,7 @@ interface TextFieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElement
 export function TextField({ label, error, className, ...props }: TextFieldProps) {
   const id = useId();
   const [focused, setFocused] = useState(false);
-  const hasValue = Boolean(props.value || props.defaultValue);
+  const hasValue = props.value != null && props.value !== "" || props.defaultValue != null && props.defaultValue !== "";
   const floated = focused || hasValue;
 
   return (
@@ -41,7 +41,7 @@ export function TextField({ label, error, className, ...props }: TextFieldProps)
       >
         {label}
       </label>
-      {error && <p className="mt-1 text-[12px] leading-[16px] text-[var(--md-sys-color-error)]">{error}</p>}
+      {error && <p role="alert" className="mt-1 text-[12px] leading-[16px] text-[var(--md-sys-color-error)]">{error}</p>}
     </div>
   );
 }

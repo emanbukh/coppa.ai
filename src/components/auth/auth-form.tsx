@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signIn, signUp, type FormState } from "@/lib/actions/auth";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export interface AuthLabels {
   fullName: string;
@@ -24,6 +25,7 @@ export interface AuthLabels {
 
 export function AuthForm({ mode, next, labels: l }: { mode: "login" | "signup"; next?: string; labels: AuthLabels }) {
   const [state, action, pending] = useActionState<FormState, FormData>(mode === "login" ? signIn : signUp, {});
+  const hydrated = useHydrated();
 
   const handleGoogleSignIn = async () => {
     const { createClient } = await import("@/lib/supabase/client");
@@ -97,7 +99,7 @@ export function AuthForm({ mode, next, labels: l }: { mode: "login" | "signup"; 
             {state.message}
           </p>
         )}
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" size="lg" disabled={pending || !hydrated}>
           {pending ? l.wait : mode === "login" ? l.signInButton : l.createButton}
         </Button>
         <p className="text-center text-sm text-muted-foreground">

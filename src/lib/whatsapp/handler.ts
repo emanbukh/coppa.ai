@@ -413,6 +413,7 @@ export async function handleWhatsAppMessage(
           let pdfBase64: string;
           try {
             const pdfBuffer = await convertDocxToPdf(docxBuffer);
+            if (!pdfBuffer) throw new Error("PDF conversion returned null");
             pdfBase64 = pdfBuffer.toString("base64");
           } catch {
             // Fallback to DOCX if PDF conversion fails

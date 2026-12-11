@@ -149,10 +149,10 @@ export default async function ClaimPage({ params }: { params: Promise<{ token: s
       </p>
 
       <div className="flex flex-col gap-3">
-        <Button href={`/signup?redirect=${redirectParam}`} variant="filled" className="w-full justify-center">
+        <Button href={`/signup?next=${redirectParam}`} variant="filled" className="w-full justify-center">
           Sign up
         </Button>
-        <Button href={`/login?redirect=${redirectParam}`} variant="outlined" className="w-full justify-center">
+        <Button href={`/login?next=${redirectParam}`} variant="outlined" className="w-full justify-center">
           Sign in
         </Button>
       </div>

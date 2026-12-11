@@ -33,6 +33,9 @@ export function Button({ variant = "filled", size = "default", icon, children, c
 
   if (href) {
     const { type, disabled, ...rest } = props;
+    if (disabled) {
+      return <span className={cn(classes, "opacity-38 pointer-events-none")} aria-disabled="true">{icon && <Icon name={icon} size={18} />}{children}</span>;
+    }
     return <a href={href} className={classes} {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>{icon && <Icon name={icon} size={18} />}{children}</a>;
   }
   return <button className={classes} {...props}>{icon && <Icon name={icon} size={18} />}{children}</button>;

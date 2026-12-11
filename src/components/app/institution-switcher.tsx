@@ -14,7 +14,9 @@ export function InstitutionSwitcher({ memberships, activeId }: { memberships: Ac
         id="institutionId"
         name="institutionId"
         defaultValue={activeId}
-        onChange={() => formRef.current?.requestSubmit()}
+        onChange={(e) => {
+          if (e.target.value !== activeId) formRef.current?.requestSubmit();
+        }}
         className="h-9 w-full rounded-lg border bg-background px-2 text-sm font-medium"
       >
         {memberships.map((m) => (

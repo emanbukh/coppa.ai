@@ -36,20 +36,40 @@ export default function GlobalError({
           An unexpected error occurred. The error has been reported and we are
           looking into it.
         </p>
-        <button
-          onClick={reset}
-          style={{
-            padding: "0.5rem 1.5rem",
-            borderRadius: "20px",
-            border: "1px solid #ccc",
-            background: "transparent",
-            cursor: "pointer",
-            fontSize: "0.875rem",
-            fontWeight: 500,
-          }}
-        >
-          Try again
-        </button>
+        <div style={{ display: "flex", gap: "0.75rem" }}>
+          <button
+            onClick={reset}
+            style={{
+              padding: "0.5rem 1.5rem",
+              borderRadius: "20px",
+              border: "1px solid #ccc",
+              background: "transparent",
+              cursor: "pointer",
+              fontSize: "0.875rem",
+              fontWeight: 500,
+            }}
+          >
+            Try again
+          </button>
+          <a
+            href="/"
+            style={{
+              padding: "0.5rem 1.5rem",
+              borderRadius: "20px",
+              border: "1px solid #ccc",
+              background: "transparent",
+              cursor: "pointer",
+              fontSize: "0.875rem",
+              fontWeight: 500,
+              textDecoration: "none",
+              color: "inherit",
+              display: "inline-flex",
+              alignItems: "center",
+            }}
+          >
+            Go home
+          </a>
+        </div>
       </body>
     </html>
   );

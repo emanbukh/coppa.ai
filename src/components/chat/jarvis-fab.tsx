@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import Link from "next/link";
 import { Fab, Icon, IconButton } from "@/components/m3";
 import { cn } from "@/lib/utils";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 
 interface CompactMessage {
   id: string;
@@ -19,6 +20,7 @@ export function JarvisFab() {
   const [modalOpen, setModalOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  useFocusTrap(panelRef, open);
 
   // Hide FAB when any dialog/modal is open in the DOM
   useEffect(() => {
@@ -30,14 +32,18 @@ export function JarvisFab() {
   }, []);
   const endRef = useRef<HTMLDivElement>(null);
 
-  // Escape to close
+  // Escape to close + scroll lock
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", handler);
+      document.body.style.overflow = "";
+    };
   }, [open]);
 
   // Focus input when panel opens

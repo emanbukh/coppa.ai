@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import { Icon } from "./icon";
 
 interface SideSheetProps {
@@ -14,6 +15,7 @@ interface SideSheetProps {
 
 export function SideSheet({ open, onClose, children, title, className }: SideSheetProps) {
   const sheetRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(sheetRef, open);
 
   useEffect(() => {
     if (!open) return;
@@ -37,7 +39,7 @@ export function SideSheet({ open, onClose, children, title, className }: SideShe
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title ?? "Panel"}>
       {/* Scrim */}
       <div
         className="absolute inset-0 bg-black/32 transition-opacity duration-300"

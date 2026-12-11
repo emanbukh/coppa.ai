@@ -178,8 +178,8 @@ export function UploadGenerate({ generationId, initialGeneration }: UploadGenera
             <Button variant="filled" href={`/workspace/coursefiles/${generationId}`}>
               View Coursefile
             </Button>
-            <Button variant="outlined" icon="download">
-              Download All
+            <Button variant="outlined" icon="download" href={`/workspace/coursefiles/${generationId}`}>
+              View Documents
             </Button>
           </div>
         </div>
