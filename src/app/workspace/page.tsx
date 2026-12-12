@@ -69,6 +69,40 @@ export default async function DashboardPage() {
       .limit(6) as unknown as Promise<{ data: Generation[] | null; error: unknown }>,
   ]);
 
+  // Fetch per-document scores so the dashboard card shows the same number as
+  // the detail page (which recomputes from actual documents, not the stored aggregate).
+  type DocScoreRow = { generation_id: string; quality_score: number | null };
+  const generationIds = (generations ?? []).map((g) => g.id);
+  const { data: docScoreRows } = generationIds.length
+    ? await (
+        supabase
+          .from("coursefile_documents" as never)
+          .select("generation_id, quality_score")
+          .in("generation_id" as never, generationIds) as unknown as Promise<{
+          data: DocScoreRow[] | null;
+          error: unknown;
+        }>
+      )
+    : { data: [] as DocScoreRow[] };
+
+  // Build a map: generation_id → computed average score (0–100)
+  const docScoreMap = new Map<string, number>();
+  if (docScoreRows && docScoreRows.length > 0) {
+    const grouped = new Map<string, number[]>();
+    for (const row of docScoreRows) {
+      if (row.quality_score === null) continue;
+      const normalised = row.quality_score > 1
+        ? Math.round(row.quality_score)
+        : Math.round(row.quality_score * 100);
+      const existing = grouped.get(row.generation_id) ?? [];
+      existing.push(normalised);
+      grouped.set(row.generation_id, existing);
+    }
+    for (const [gid, scores] of grouped) {
+      docScoreMap.set(gid, Math.round(scores.reduce((a, b) => a + b, 0) / scores.length));
+    }
+  }
+
   const tier = tenantConfig?.tier ?? "free";
   const credits = totalCredits(balance);
 
@@ -165,10 +199,14 @@ export default async function DashboardPage() {
           ) : (
             <div className="flex flex-wrap gap-3">
               {generations.map((g) => {
+                // Prefer the score computed from actual documents (matches detail page).
+                // Fall back to the stored aggregate only when no documents exist yet.
+                const docAvg = docScoreMap.get(g.id);
                 const rawScore = g.quality_score;
-                const score = rawScore != null
+                const storedScore = rawScore != null
                   ? (rawScore > 1 ? Math.round(rawScore) : Math.round(rawScore * 100))
                   : 0;
+                const score = docAvg ?? storedScore;
                 return (
                   <div key={g.id} className="basis-[400px] flex-1 min-w-[280px]">
                     <CoursefileCard

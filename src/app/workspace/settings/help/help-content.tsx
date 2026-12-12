@@ -16,7 +16,7 @@ const FAQ_ITEMS: FaqItem[] = [
     icon: <FileText className="h-5 w-5" />,
     answer: (
       <ol className="list-decimal pl-5 space-y-2 text-sm">
-        <li>Upload your Table 4 document (Word .docx, Excel .xlsx/.xlsm, or PDF) in the workspace.</li>
+        <li>Upload your Table 4 document (Word .docx or Excel .xlsx/.xlsm) in the workspace.</li>
         <li>JARVIS will extract course information and validate completeness.</li>
         <li>Review the extracted data and confirm generation.</li>
         <li>The system generates 7 course documents with quality scoring.</li>
@@ -94,8 +94,8 @@ const FAQ_ITEMS: FaqItem[] = [
       <div className="space-y-2 text-sm">
         <p>
           For help, feature requests, or bug reports, email us at{" "}
-          <a href="mailto:admin@coursefile.ai" className="text-[var(--md-sys-color-primary)] underline">
-            admin@coursefile.ai
+          <a href="mailto:support@coursefile.ai" className="text-[var(--md-sys-color-primary)] underline">
+            support@coursefile.ai
           </a>
           .
         </p>

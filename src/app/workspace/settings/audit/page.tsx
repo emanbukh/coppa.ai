@@ -4,7 +4,7 @@ import { can } from "@/lib/rbac/roles";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Audit log" };
-const dateFmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "medium" });
+const dateFmt = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
 
 export default async function AuditPage() {
   const membership = await requireMembership();
@@ -49,7 +49,7 @@ export default async function AuditPage() {
           <caption className="sr-only">Most recent 200 audit events</caption>
           <thead className="border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container)] text-left text-[var(--md-sys-color-on-surface-variant)]">
             <tr>
-              <th className="px-4 py-3 font-medium">When</th>
+              <th className="px-4 py-3 font-medium">When (UTC)</th>
               <th className="px-4 py-3 font-medium">Who</th>
               <th className="px-4 py-3 font-medium">Action</th>
               <th className="px-4 py-3 font-medium">Entity</th>

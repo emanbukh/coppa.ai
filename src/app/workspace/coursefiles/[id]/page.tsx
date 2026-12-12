@@ -140,7 +140,18 @@ export default async function CoursefileDetailPage({
   const docs = documents ?? [];
   const event: GenerationEvent | null = eventRow;
 
-  const normalizedScore = normalizeScore(generation.quality_score);
+  // Recalculate the displayed score from actual document scores so it always
+  // matches what is shown per-document, rather than trusting the stored aggregate.
+  const docsWithScores = docs.filter((d) => d.quality_score !== null);
+  const computedScore =
+    docsWithScores.length > 0
+      ? Math.round(
+          docsWithScores.reduce((sum, d) => sum + (normalizeScore(d.quality_score) ?? 0), 0) /
+            docsWithScores.length
+        )
+      : normalizeScore(generation.quality_score);
+
+  const normalizedScore = computedScore;
 
   const docsAt90Plus = docs.filter((d) => {
     const s = normalizeScore(d.quality_score) ?? 0;
@@ -213,7 +224,15 @@ export default async function CoursefileDetailPage({
 
             {/* Action buttons */}
             <div className="flex flex-wrap gap-2 mt-2">
-              {event?.drive_folder_url ? (
+              {isFree ? (
+                <a
+                  href="/workspace/settings/subscription"
+                  className="inline-flex h-10 items-center gap-2 rounded-[20px] pl-4 pr-6 text-[14px] font-medium bg-[var(--md-sys-color-surface-variant)] text-[var(--md-sys-color-on-surface-variant)]"
+                >
+                  <Icon name="lock" size={18} />
+                  Upgrade to Download All
+                </a>
+              ) : event?.drive_folder_url ? (
                 <Button variant="filled" icon="download" href={event.drive_folder_url}>
                   Download All
                 </Button>
@@ -222,7 +241,7 @@ export default async function CoursefileDetailPage({
                   Download All
                 </Button>
               )}
-              {event?.drive_folder_url && (
+              {!isFree && event?.drive_folder_url && (
                 <a
                   href={event.drive_folder_url}
                   target="_blank"
