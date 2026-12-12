@@ -17,6 +17,7 @@ interface PricingTier {
   price: string;
   period: string;
   highlight: string;
+  creditsLabel: string;
   cta: string;
   ctaVariant: "filled" | "outlined";
   popular?: boolean;
@@ -48,6 +49,16 @@ function PricingCard({ tier }: { tier: PricingTier }) {
       <p className="mt-2 type-body-medium text-[var(--md-sys-color-on-surface-variant)]">
         {tier.highlight}
       </p>
+      <span
+        className="mt-3 inline-flex w-fit items-center gap-1 rounded-full px-3 py-1 text-xs font-medium"
+        style={{
+          backgroundColor: "var(--md-sys-color-primary-container)",
+          color: "var(--md-sys-color-on-primary-container)",
+        }}
+      >
+        <Icon name="bolt" size={18} aria-hidden />
+        {tier.creditsLabel}
+      </span>
       <div className="mt-6">
         <Button variant={tier.ctaVariant} href="/signup" className="w-full">
           {tier.cta}
@@ -69,17 +80,17 @@ interface FeatureRow {
 }
 
 const FEATURES: FeatureRow[] = [
-  { feature: "Free generations", free: "2", basic: "10", pro: "Unlimited" },
+  { feature: "Credits included", free: "2 (one-time)", basic: "+2/month", pro: "+10/month" },
+  { feature: "Buy credit packs", free: "\u2713", basic: "\u2713", pro: "\u2713" },
   { feature: "Documents per generation", free: "7", basic: "7", pro: "7" },
-  { feature: "Quality target", free: "85%", basic: "90%", pro: "90%" },
+  { feature: "Download PDF", free: "\u2713", basic: "\u2713", pro: "\u2713" },
+  { feature: "Download DOCX", free: "\u2014", basic: "\u2713", pro: "\u2713" },
+  { feature: "Edit on platform", free: "\u2014", basic: "\u2713", pro: "\u2713" },
+  { feature: "Google Drive delivery", free: "\u2014", basic: "\u2713", pro: "\u2713" },
+  { feature: "JARVIS AI chat", free: "\u2014", basic: "500K tokens/mo", pro: "2M tokens/mo" },
   { feature: "Quality retries", free: "0", basic: "3", pro: "5" },
   { feature: "Academic references", free: "5", basic: "10", pro: "15" },
-  { feature: "WhatsApp channel", free: "\u2014", basic: "\u2713", pro: "\u2713" },
-  { feature: "Google Drive delivery", free: "\u2014", basic: "\u2713", pro: "\u2713" },
-  { feature: "Web editor", free: "\u2713", basic: "\u2713", pro: "\u2713" },
-  { feature: "MQA compliance scoring", free: "\u2713", basic: "\u2713", pro: "\u2713" },
-  { feature: "CQI trigger analysis", free: "\u2713", basic: "\u2713", pro: "\u2713" },
-  { feature: "Cross-document validation", free: "\u2014", basic: "\u2713", pro: "\u2713" },
+  { feature: "Cross-doc validation", free: "\u2014", basic: "\u2713", pro: "\u2713" },
 ];
 
 function CellContent({ value }: { value: string }) {
@@ -104,13 +115,33 @@ function CellContent({ value }: { value: string }) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  Credit packs                                                       */
+/* ------------------------------------------------------------------ */
+
+interface PackDef {
+  name: string;
+  credits: number;
+  priceMyr: number;
+}
+
+const CREDIT_PACKS: PackDef[] = [
+  { name: "Starter", credits: 5, priceMyr: 15 },
+  { name: "Standard", credits: 15, priceMyr: 35 },
+  { name: "Bulk", credits: 50, priceMyr: 99 },
+];
+
+/* ------------------------------------------------------------------ */
 /*  FAQ                                                                */
 /* ------------------------------------------------------------------ */
 
 const FAQS = [
   {
-    q: "How does AI billing work?",
-    a: "You connect your own OpenRouter account. AI usage is billed at OpenRouter's rates with zero markup from us.",
+    q: "What are credits?",
+    a: "1 credit = 1 coursefile generation (7 documents). Credits purchased in a pack never expire and can be used at any time.",
+  },
+  {
+    q: "Can I buy credits without subscribing?",
+    a: "Yes. Credit packs are available to all users including the free tier. Buy as many as you need, whenever you need them.",
   },
   {
     q: "What's included in a generation?",
@@ -135,7 +166,8 @@ const TIERS: PricingTier[] = [
     name: "Free",
     price: "RM0",
     period: "/forever",
-    highlight: "2 free generations to try it out.",
+    highlight: "2 credits to get started, no expiry.",
+    creditsLabel: "2 credits (one-time)",
     cta: "Get started",
     ctaVariant: "outlined",
   },
@@ -144,7 +176,8 @@ const TIERS: PricingTier[] = [
     price: "RM9.90",
     period: "/month",
     popular: true,
-    highlight: "10 generations per month with WhatsApp and Drive.",
+    highlight: "WhatsApp, Drive, and JARVIS AI chat included.",
+    creditsLabel: "+2 credits/month",
     cta: "Start free trial",
     ctaVariant: "filled",
   },
@@ -152,7 +185,8 @@ const TIERS: PricingTier[] = [
     name: "Pro",
     price: "RM29.90",
     period: "/month",
-    highlight: "Unlimited generations with priority quality.",
+    highlight: "More credits, more retries, priority quality.",
+    creditsLabel: "+10 credits/month",
     cta: "Start free trial",
     ctaVariant: "filled",
   },
@@ -194,8 +228,7 @@ export default function PricingPage() {
             Simple, transparent pricing
           </h1>
           <p className="mx-auto mt-4 max-w-2xl type-body-large text-[var(--md-sys-color-on-surface-variant)]">
-            Start free with 2 generations. Upgrade when you need more capacity, WhatsApp
-            delivery, or Google Drive integration.
+            Start free with 2 credits. Upgrade when you need monthly top-ups, WhatsApp delivery, or Google Drive integration.
           </p>
         </section>
 
@@ -206,9 +239,35 @@ export default function PricingPage() {
               <PricingCard key={tier.name} tier={tier} />
             ))}
           </div>
-          <p className="mt-6 text-center type-body-small text-[var(--md-sys-color-on-surface-variant)]">
-            AI usage billed separately via your OpenRouter account at their rates. No markup.
+        </section>
+
+        {/* Credit packs */}
+        <section className="mx-auto max-w-4xl px-4 pb-16 sm:px-6">
+          <h2 className="type-headline-small text-center font-semibold">Credit Packs</h2>
+          <p className="mt-2 text-center type-body-medium text-[var(--md-sys-color-on-surface-variant)]">
+            Buy credits anytime — available to all plans. 1 credit = 1 generation (7 documents). Purchased credits never expire.
           </p>
+          <div className="mt-8 grid gap-6 sm:grid-cols-3">
+            {CREDIT_PACKS.map((pack) => (
+              <div
+                key={pack.name}
+                className="flex flex-col rounded-[24px] border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-6 gap-3"
+              >
+                <p className="type-title-medium font-semibold">{pack.name}</p>
+                <div>
+                  <p className="text-2xl font-bold tabular-nums text-[var(--md-sys-color-on-surface)]">
+                    {pack.credits} credits
+                  </p>
+                  <p className="type-body-medium text-[var(--md-sys-color-on-surface-variant)]">
+                    RM {pack.priceMyr}
+                  </p>
+                </div>
+                <Button variant="outlined" href="/signup" className="w-full mt-auto">
+                  Get started
+                </Button>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* Comparison table */}
