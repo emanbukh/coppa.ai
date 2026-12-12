@@ -3,9 +3,8 @@ import { requireMembership, requireUser } from "@/lib/auth/dal";
 import { documentTypeLabel } from "@/lib/documents/types";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/rbac/roles";
-import { getMonthlyGenerationCount } from "@/lib/tenant/events";
+import { getCreditBalance, totalCredits } from "@/lib/credits/balance";
 import { getTenantConfig } from "@/lib/tenant/config";
-import { TIER_LIMITS } from "@/lib/tenant/types";
 import {
   Icon,
   Button,
@@ -51,7 +50,7 @@ export default async function DashboardPage() {
   const [
     { data: documents },
     tenantConfig,
-    monthlyCount,
+    balance,
     { data: generations },
   ] = await Promise.all([
     supabase
@@ -61,7 +60,7 @@ export default async function DashboardPage() {
       .order("updated_at", { ascending: false })
       .limit(5),
     getTenantConfig(supabase, membership.institutionId),
-    getMonthlyGenerationCount(supabase, membership.institutionId).catch(() => 0),
+    getCreditBalance(supabase, membership.institutionId),
     supabase
       .from("coursefile_generations" as never)
       .select("id, course_code, course_name, status, quality_score, created_at")
@@ -71,10 +70,7 @@ export default async function DashboardPage() {
   ]);
 
   const tier = tenantConfig?.tier ?? "free";
-  const limits = TIER_LIMITS[tier];
-  // TODO: replace with credit check (Task 3+)
-  const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
-  const isUnlimited = creditCap === 0;
+  const credits = totalCredits(balance);
 
   const greeting = getGreeting(new Date().getHours());
   const initials = getInitials(user.fullName);
@@ -193,31 +189,45 @@ export default async function DashboardPage() {
 
         {/* Right column */}
         <div className="basis-[320px] min-w-[280px] grid gap-4 content-start">
-          {/* Usage meter */}
+          {/* Credits card */}
           <Card variant="filled" className="p-4 grid gap-2">
             <p className="text-[16px] leading-[24px] font-medium text-[var(--md-sys-color-on-surface)]">
-              Usage this month
+              Credits
             </p>
-            <div className="flex items-center justify-between text-[14px] leading-[20px]">
-              <span className="text-[var(--md-sys-color-on-surface-variant)] capitalize">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[28px] leading-[36px] font-normal tabular-nums text-[var(--md-sys-color-on-surface)]">
+                {credits}
+              </span>
+              <span className="text-[14px] leading-[20px] text-[var(--md-sys-color-on-surface-variant)] capitalize">
                 {tier} plan
               </span>
-              <span className="tabular-nums text-[var(--md-sys-color-on-surface)]">
-                {isUnlimited
-                  ? `${monthlyCount} generated`
-                  : `${monthlyCount} / ${creditCap}`}
-              </span>
             </div>
-            {!isUnlimited && (
-              <div className="h-2 rounded-full bg-[var(--md-sys-color-surface-container-highest)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[var(--md-sys-color-primary)]"
-                  style={{
-                    width: `${Math.min(100, creditCap > 0 ? (monthlyCount / creditCap) * 100 : 0)}%`,
-                  }}
-                />
-              </div>
-            )}
+            <div className="grid gap-1">
+              {balance.monthly_credits > 0 && (
+                <div className="flex items-center justify-between text-[13px] leading-[18px] text-[var(--md-sys-color-on-surface-variant)]">
+                  <span>{balance.monthly_credits} monthly</span>
+                  {balance.monthly_reset_at && (
+                    <span>
+                      resets{" "}
+                      {new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" }).format(
+                        new Date(balance.monthly_reset_at)
+                      )}
+                    </span>
+                  )}
+                </div>
+              )}
+              {balance.purchased_credits > 0 && (
+                <p className="text-[13px] leading-[18px] text-[var(--md-sys-color-on-surface-variant)]">
+                  {balance.purchased_credits} purchased
+                </p>
+              )}
+            </div>
+            <a
+              href="/workspace/settings/subscription"
+              className="text-[13px] leading-[18px] font-medium text-[var(--md-sys-color-primary)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--md-sys-color-primary)]"
+            >
+              Buy credits
+            </a>
           </Card>
 
           {/* Recent activity */}
