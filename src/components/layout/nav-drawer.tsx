@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/m3/icon";
 import { ScoreRing } from "@/components/m3/score-ring";
+import { Logo } from "@/components/app/logo";
 import { NavThemeToggle } from "@/components/app/theme";
 import { cn } from "@/lib/utils";
 import { signOut } from "@/lib/actions/auth";
@@ -40,12 +41,7 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
     >
       {/* Logo */}
       <div className="px-6 pt-6 pb-4">
-        <span
-          className="text-[22px] font-medium leading-[28px] tracking-tight"
-          style={{ color: "var(--md-sys-color-primary)" }}
-        >
-          coursefile.ai
-        </span>
+        <Logo href="/workspace" />
       </div>
 
       {/* Extended FAB — New Coursefile */}
