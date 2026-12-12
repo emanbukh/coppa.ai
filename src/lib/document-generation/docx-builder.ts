@@ -30,11 +30,56 @@ import {
   PageBreak,
   ImageRun,
 } from "docx";
-// Chart generation disabled in production (canvas native module incompatible with Alpine/Node 24).
-// Charts render locally via scripts/test-pipeline.ts where canvas is installed.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-async function tryRenderChart(_fn: string, ..._args: unknown[]): Promise<Buffer | null> {
-  return null;
+// Chart generation via QuickChart.io API (no native canvas dependency).
+const QUICKCHART_BASE = "https://quickchart.io/chart";
+const CHART_COLORS = ["#014181", "#19B5E8", "#157A50", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#6366F1"];
+
+async function tryRenderChart(fn: string, ...args: unknown[]): Promise<Buffer | null> {
+  try {
+    let config: Record<string, unknown> | null = null;
+
+    if (fn === "renderSltDistributionChart") {
+      const [labels, hours] = args as [string[], number[]];
+      config = {
+        type: "doughnut",
+        data: { labels, datasets: [{ data: hours, backgroundColor: CHART_COLORS.slice(0, labels.length) }] },
+        options: { title: { display: true, text: "Student Learning Time Distribution", fontSize: 14 }, legend: { position: "right" } },
+      };
+    } else if (fn === "renderAssessmentAttainmentChart") {
+      const [labels, pcts, benchmark] = args as [string[], number[], number];
+      config = {
+        type: "bar",
+        data: { labels, datasets: [{ label: "Attainment (%)", data: pcts, backgroundColor: pcts.map((p) => p >= benchmark ? "#157A50" : "#EF4444") }] },
+        options: {
+          title: { display: true, text: "CLO Attainment Rate", fontSize: 14 },
+          legend: { display: false },
+          scales: { yAxes: [{ ticks: { beginAtZero: true, max: 100 } }] },
+          plugins: { annotation: { annotations: { line1: { type: "line", mode: "horizontal", scaleID: "y-axis-0", value: benchmark, borderColor: "#FF6384", borderWidth: 2, borderDash: [6, 4], label: { enabled: true, content: `${benchmark}% benchmark` } } } } },
+        },
+      };
+    } else if (fn === "renderCloWeightDistributionChart") {
+      const [labels, weights, equalShare] = args as [string[], number[], number];
+      config = {
+        type: "bar",
+        data: { labels, datasets: [{ label: "Weight (%)", data: weights, backgroundColor: "#014181" }] },
+        options: {
+          title: { display: true, text: "CLO Weight Distribution", fontSize: 14 },
+          legend: { display: false },
+          scales: { yAxes: [{ ticks: { beginAtZero: true } }] },
+          plugins: { annotation: { annotations: { line1: { type: "line", mode: "horizontal", scaleID: "y-axis-0", value: equalShare, borderColor: "#19B5E8", borderWidth: 2, borderDash: [6, 4], label: { enabled: true, content: `${equalShare}% equal` } } } } },
+        },
+      };
+    }
+
+    if (!config) return null;
+
+    const url = `${QUICKCHART_BASE}?c=${encodeURIComponent(JSON.stringify(config))}&w=600&h=400&f=png&bkg=white`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) return null;
+    return Buffer.from(await res.arrayBuffer());
+  } catch {
+    return null; // Chart generation is non-critical
+  }
 }
 
 // ---------------------------------------------------------------------------
