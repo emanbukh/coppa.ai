@@ -25,7 +25,9 @@ export default async function SettingsOverviewPage() {
 
   const tier = config.tier;
   const limits = TIER_LIMITS[tier];
-  const isUnlimited = limits.maxGenerations === -1;
+  // TODO: replace with credit check (Task 3+)
+  const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
+  const isUnlimited = creditCap === 0;
 
   return (
     <div className="grid gap-6 max-w-2xl">
@@ -52,7 +54,7 @@ export default async function SettingsOverviewPage() {
           <div className="flex justify-between text-[14px] text-[var(--md-sys-color-on-surface)]">
             <span>Generations this month</span>
             <span className="tabular-nums">
-              {monthlyCount}{!isUnlimited ? ` / ${limits.maxGenerations}` : ""}
+              {monthlyCount}{!isUnlimited ? ` / ${creditCap}` : ""}
             </span>
           </div>
           {!isUnlimited && (
@@ -61,14 +63,14 @@ export default async function SettingsOverviewPage() {
               aria-label="Monthly generation usage"
               aria-valuenow={monthlyCount}
               aria-valuemin={0}
-              aria-valuemax={limits.maxGenerations}
+              aria-valuemax={creditCap}
               className="h-2 w-full overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)]"
             >
               <div
                 aria-hidden
                 className="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all"
                 style={{
-                  width: `${Math.min(100, (monthlyCount / limits.maxGenerations) * 100)}%`,
+                  width: `${Math.min(100, creditCap > 0 ? (monthlyCount / creditCap) * 100 : 0)}%`,
                 }}
               />
             </div>

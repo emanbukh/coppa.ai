@@ -22,9 +22,11 @@ export default async function UploadPage() {
 
   const monthlyCount = await getMonthlyGenerationCount(supabase, membership.institutionId);
   const limits = TIER_LIMITS[config.tier];
-  const isUnlimited = limits.maxGenerations === -1;
-  const remaining = isUnlimited ? null : limits.maxGenerations - monthlyCount;
-  const overLimit = !isUnlimited && monthlyCount >= limits.maxGenerations;
+  // TODO: replace with credit check (Task 3+)
+  const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
+  const isUnlimited = creditCap === 0;
+  const remaining = isUnlimited ? null : creditCap - monthlyCount;
+  const overLimit = !isUnlimited && monthlyCount >= creditCap;
 
   return (
     <div className="max-w-2xl mx-auto grid gap-6 p-4 sm:p-6">
@@ -50,7 +52,7 @@ export default async function UploadPage() {
             <p className="text-[14px] font-medium">Monthly generation limit reached</p>
             <p className="text-[14px] leading-[20px]">
               Your <strong>{config.tier}</strong> plan allows{" "}
-              {limits.maxGenerations} generation{limits.maxGenerations === 1 ? "" : "s"} per month.
+              {creditCap} generation{creditCap === 1 ? "" : "s"} per month.
               You have used all {monthlyCount} this month.
             </p>
             <Link

@@ -337,11 +337,13 @@ export async function handleWhatsAppMessage(
       }
 
       // 2. Check generation limits
+      // TODO: replace with credit check (Task 3+)
       const monthlyCount = await getMonthlyGenerationCount(supabase, institutionId);
       const limits = TIER_LIMITS[tc.tier];
-      if (limits.maxGenerations !== -1 && monthlyCount >= limits.maxGenerations) {
+      const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
+      if (creditCap > 0 && monthlyCount >= creditCap) {
         await sendText(config, replyTo,
-          `Generation limit reached (${monthlyCount}/${limits.maxGenerations} this month).\n\n` +
+          `Generation limit reached (${monthlyCount}/${creditCap} this month).\n\n` +
           `To unlock more generations, reply *upgrade* to see available plans, or visit:\n` +
           `${input.appUrl}/workspace/settings/subscription`);
         return;

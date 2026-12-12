@@ -34,7 +34,7 @@ const TIER_DEFS: TierDef[] = [
     price: "RM0",
     priceNote: "forever",
     features: [
-      `${TIER_LIMITS.free.maxGenerations} free generations`,
+      `${TIER_LIMITS.free.freeCredits} free generations`, // TODO: credit check
       "Web workspace only",
       `Up to ${TIER_LIMITS.free.maxRefs} references per document`,
       `Quality target: ${TIER_LIMITS.free.qualityTarget}%`,
@@ -46,7 +46,7 @@ const TIER_DEFS: TierDef[] = [
     price: "RM9.90",
     priceNote: "/ month",
     features: [
-      `${TIER_LIMITS.basic.maxGenerations} generations / month`,
+      `${TIER_LIMITS.basic.monthlyCredits} generations / month`, // TODO: credit check
       "WhatsApp + Google Drive + web editor",
       `Up to ${TIER_LIMITS.basic.maxRefs} references per document`,
       `Quality target: ${TIER_LIMITS.basic.qualityTarget}%`,
@@ -80,7 +80,9 @@ export default async function SubscriptionPage() {
   const monthlyCount = await getMonthlyGenerationCount(supabase, membership.institutionId);
   const currentTier = config.tier;
   const limits = TIER_LIMITS[currentTier];
-  const maxLabel = limits.maxGenerations === -1 ? "Unlimited" : String(limits.maxGenerations);
+  // TODO: replace with credit check (Task 3+)
+  const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
+  const maxLabel = creditCap === 0 ? "Unlimited" : String(creditCap);
 
   await checkAndExpire(supabase, membership.institutionId);
   const subscription = await getActiveSubscription(supabase, membership.institutionId);
@@ -106,20 +108,20 @@ export default async function SubscriptionPage() {
           </span>
         </div>
 
-        {limits.maxGenerations !== -1 && (
+        {creditCap > 0 && (
           <div
             role="meter"
             aria-label="Monthly generation usage"
             aria-valuenow={monthlyCount}
             aria-valuemin={0}
-            aria-valuemax={limits.maxGenerations}
+            aria-valuemax={creditCap}
             className="h-2 w-full overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)]"
           >
             <div
               aria-hidden
               className="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all"
               style={{
-                width: `${Math.min(100, (monthlyCount / limits.maxGenerations) * 100)}%`,
+                width: `${Math.min(100, (monthlyCount / creditCap) * 100)}%`,
               }}
             />
           </div>

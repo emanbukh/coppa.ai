@@ -72,7 +72,9 @@ export default async function DashboardPage() {
 
   const tier = tenantConfig?.tier ?? "free";
   const limits = TIER_LIMITS[tier];
-  const isUnlimited = limits.maxGenerations === -1;
+  // TODO: replace with credit check (Task 3+)
+  const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
+  const isUnlimited = creditCap === 0;
 
   const greeting = getGreeting(new Date().getHours());
   const initials = getInitials(user.fullName);
@@ -203,7 +205,7 @@ export default async function DashboardPage() {
               <span className="tabular-nums text-[var(--md-sys-color-on-surface)]">
                 {isUnlimited
                   ? `${monthlyCount} generated`
-                  : `${monthlyCount} / ${limits.maxGenerations}`}
+                  : `${monthlyCount} / ${creditCap}`}
               </span>
             </div>
             {!isUnlimited && (
@@ -211,7 +213,7 @@ export default async function DashboardPage() {
                 <div
                   className="h-full rounded-full bg-[var(--md-sys-color-primary)]"
                   style={{
-                    width: `${Math.min(100, (monthlyCount / limits.maxGenerations) * 100)}%`,
+                    width: `${Math.min(100, creditCap > 0 ? (monthlyCount / creditCap) * 100 : 0)}%`,
                   }}
                 />
               </div>

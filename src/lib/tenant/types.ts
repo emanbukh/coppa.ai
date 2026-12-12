@@ -45,11 +45,22 @@ export interface GenerationEvent {
   completedAt: string | null;
 }
 
-export const TIER_LIMITS: Record<
-  Tier,
-  { maxGenerations: number; maxRetries: number; qualityTarget: number; maxRefs: number }
-> = {
-  free: { maxGenerations: 2, maxRetries: 0, qualityTarget: 85, maxRefs: 5 },
-  basic: { maxGenerations: 10, maxRetries: 3, qualityTarget: 90, maxRefs: 10 },
-  pro: { maxGenerations: -1, maxRetries: 5, qualityTarget: 90, maxRefs: 15 },
+export interface TierLimits {
+  monthlyCredits: number;
+  freeCredits: number;
+  maxRetries: number;
+  qualityTarget: number;
+  maxRefs: number;
+  platformTokens: number;
+  canDownloadDocx: boolean;
+  canEdit: boolean;
+  canDrive: boolean;
+  canChat: boolean;
+  canCrossValidate: boolean;
+}
+
+export const TIER_LIMITS: Record<Tier, TierLimits> = {
+  free:  { monthlyCredits: 0,  freeCredits: 2, maxRetries: 0, qualityTarget: 85, maxRefs: 5,  platformTokens: 0,         canDownloadDocx: false, canEdit: false, canDrive: false, canChat: false, canCrossValidate: false },
+  basic: { monthlyCredits: 2,  freeCredits: 0, maxRetries: 3, qualityTarget: 90, maxRefs: 10, platformTokens: 500_000,   canDownloadDocx: true,  canEdit: true,  canDrive: true,  canChat: true,  canCrossValidate: true },
+  pro:   { monthlyCredits: 10, freeCredits: 0, maxRetries: 5, qualityTarget: 90, maxRefs: 15, platformTokens: 2_000_000, canDownloadDocx: true,  canEdit: true,  canDrive: true,  canChat: true,  canCrossValidate: true },
 };

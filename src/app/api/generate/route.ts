@@ -73,15 +73,16 @@ export async function POST(request: Request) {
   }
 
   // Tier limit check
+  // TODO: replace with credit check (Task 3+)
   const limits = TIER_LIMITS[config.tier];
-  const isUnlimited = limits.maxGenerations === -1;
-  if (!isUnlimited) {
+  const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
+  if (creditCap > 0) {
     const monthlyCount = await getMonthlyGenerationCount(supabase, membership.institutionId);
-    if (monthlyCount >= limits.maxGenerations) {
+    if (monthlyCount >= creditCap) {
       return jsonError(
         429,
         "tier_limit_reached",
-        `Your ${config.tier} plan allows ${limits.maxGenerations} generation(s) per month. You have used all ${monthlyCount} this month.`,
+        `Your ${config.tier} plan allows ${creditCap} generation(s) per month. You have used all ${monthlyCount} this month.`,
       );
     }
   }
