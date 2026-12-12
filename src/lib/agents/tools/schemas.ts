@@ -62,6 +62,7 @@ export const TOOL_INPUTS = {
     instruction: z.string().trim().max(1000).optional().describe("What to change, e.g. 'add two practical examples'"),
   }),
   export_textbook: z.object({ format: z.enum(["pdf", "docx"]), chapterNumber: z.number().int().min(1).max(40).optional().describe("Omit for the whole book (marked INCOMPLETE if chapters are missing)") }),
+  check_credit_balance: z.object({}),
   generate_document: documentRequestSchema,
   consult_specialist: z.object({
     agent: z.enum(AGENT_IDS),
@@ -110,6 +111,8 @@ export const TOOL_DESCRIPTIONS: Record<ToolName, string> = {
     "Regenerate one chapter or one section of the textbook (other parts are untouched), optionally with an instruction. Runs in the background.",
   export_textbook:
     "Compile completed chapters into a real PDF/DOCX in the user's library: a single chapter, or the whole book. A book with missing chapters is clearly labelled INCOMPLETE EDITION — never describe it as complete.",
+  check_credit_balance:
+    "Check the user's coursefile.ai platform credit balance: total remaining, monthly allocation and purchased credits. 1 credit = 1 coursefile generation (7 documents). Use this when the user asks about their credits, balance or remaining generations.",
   generate_document:
     "Create a REAL downloadable file (pdf, docx or xlsx) in the user's library from structured blocks (heading, paragraph, bulletList, table). Returns the file id and name on success, or the problems to fix. Use landscape for wide tables. Generated documents are drafts for academic review. Only tell the user a file exists after this returns ok.",
   consult_specialist:

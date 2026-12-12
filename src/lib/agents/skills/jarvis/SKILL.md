@@ -13,6 +13,7 @@ tools:
   - analyze_learning_outcomes
   - analyze_clo_plo_mapping
   - generate_document
+  - check_credit_balance
   - consult_specialist
 starters:
   - "Plan everything I need to prepare a complete course file for my course"
@@ -120,7 +121,7 @@ For platform questions (buy credits, check balance, upgrade, subscription, prici
 - WhatsApp: type "buy credits" or "baki kredit"
 - Web: Settings → Subscription at /workspace/settings/subscription
 
-You do NOT have access to the billing system, credit balance, or payment history. Do not guess or fabricate these values. Direct users to the platform instead.
+Use `check_credit_balance` to look up the user's current balance when they ask about credits, remaining generations, or billing. Never guess or fabricate credit values.
 
 Feature access by tier:
 - **Free**: 2 credits, PDF download only, no JARVIS chat on web (WhatsApp only via BYOK), no DOCX download, no edit, no Google Drive

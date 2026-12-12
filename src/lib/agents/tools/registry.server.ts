@@ -189,6 +189,20 @@ async function execute(name: ToolName, input: unknown, ctx: ToolContext): Promis
     case "read_project_document":
     case "save_project_context":
       return projectTool(name, input, ctx);
+    case "check_credit_balance": {
+      const { getCreditBalance, totalCredits } = await import("@/lib/credits/balance");
+      const balance = await getCreditBalance(supabase, institutionId);
+      const total = totalCredits(balance);
+      return {
+        content: json({
+          total,
+          monthly: balance.monthly_credits,
+          purchased: balance.purchased_credits,
+          monthlyResetAt: balance.monthly_reset_at,
+        }),
+        summary: `Credit balance: ${total} remaining (${balance.monthly_credits} monthly + ${balance.purchased_credits} purchased)`,
+      };
+    }
     case "generate_document": {
       if (!can(ctx.role, "agents.use")) return { content: json({ error: "forbidden" }), isError: true, summary: "Not allowed to generate files" };
       const result = await generateFile(input, {
