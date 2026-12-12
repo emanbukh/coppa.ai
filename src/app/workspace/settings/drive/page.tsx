@@ -29,7 +29,8 @@ async function getOAuthUrl(institutionId: string): Promise<string | null> {
       path: "/api/google/callback",
     });
     return getAuthUrl(state);
-  } catch {
+  } catch (err) {
+    console.error("Drive OAuth URL failed:", err instanceof Error ? err.message : err);
     return null;
   }
 }
