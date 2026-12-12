@@ -480,6 +480,33 @@ export async function handleWhatsAppMessage(
   }
 
   // =========================================================================
+  // 7.5. Credit purchase keyword check
+  // =========================================================================
+  const creditKeywords = /^(buy\s*credits?|beli\s*kredit|topup|top.up)/i;
+  if (creditKeywords.test(text)) {
+    const { listPacks } = await import("@/lib/credits/packs");
+    const packs = await listPacks(supabase);
+    const packList = packs
+      .map((p, i) => `${i + 1}. ${p.credits} credits \u2014 RM ${p.priceMyr.toFixed(2)}`)
+      .join("\n");
+
+    await sendText(config, replyTo,
+      `Credit Packs:\n\n${packList}\n\n` +
+      `To buy, visit:\n${input.appUrl}/workspace/settings/subscription\n\n` +
+      `Or reply with the pack number (1, 2, or 3).`);
+
+    await db.from("whatsapp_messages").insert({
+      conversation_id: conversationId, institution_id: institutionId,
+      role: "user", content: text,
+    });
+    await db.from("whatsapp_messages").insert({
+      conversation_id: conversationId, institution_id: institutionId,
+      role: "assistant", agent_id: "jarvis", content: `Credit packs listing sent`,
+    });
+    return;
+  }
+
+  // =========================================================================
   // 8. Normal text conversation — single agent routing
   // =========================================================================
   const { data: history } = await db.from("whatsapp_messages")

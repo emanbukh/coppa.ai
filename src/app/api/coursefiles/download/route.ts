@@ -2,6 +2,7 @@ import "server-only";
 import { getCurrentUser, getActiveMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { jsonError } from "@/lib/http/errors";
+import { TIER_LIMITS } from "@/lib/tenant/types";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +20,17 @@ export async function GET(request: Request) {
 
   const supabase = await createClient();
 
-  // Free tier cannot download DOCX files
   const { getTenantConfig } = await import("@/lib/tenant/config");
   const tenantConfig = await getTenantConfig(supabase, membership.institutionId);
-  if (!tenantConfig || tenantConfig.tier === "free") {
-    return jsonError(403, "upgrade_required", "DOCX download is available on Basic and Pro plans. Upgrade at /workspace/settings/subscription");
-  }
 
   const url = new URL(request.url);
+  const format = url.searchParams.get("format") ?? "docx";
+  const limits = TIER_LIMITS[tenantConfig?.tier ?? "free"];
+  // PDF is allowed for all tiers, DOCX requires canDownloadDocx
+  if (format !== "pdf" && !limits.canDownloadDocx) {
+    return jsonError(403, "upgrade_required", "DOCX download requires Basic or Pro plan.");
+  }
+
   const storagePath = url.searchParams.get("path");
   if (!storagePath) return jsonError(400, "missing_path", "Storage path is required.");
 
@@ -51,7 +55,6 @@ export async function GET(request: Request) {
   }
 
   const docxBuffer = Buffer.from(await fileData.arrayBuffer());
-  const format = url.searchParams.get("format") ?? "docx";
   const baseName = (storagePath.split("/").pop() ?? "document.docx").replace(/\.docx$/, "");
 
   if (format === "pdf") {

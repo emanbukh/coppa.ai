@@ -15,8 +15,9 @@ import { sendPaymentReceipt } from "@/lib/email/resend";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getTenantConfig } from "@/lib/tenant/config";
 import { getEvolutionConfig, sendText } from "@/lib/whatsapp/evolution";
+import { grantMonthlyCredits } from "@/lib/credits/balance";
 import { log } from "@/lib/log";
-import type { Tier } from "@/lib/tenant/types";
+import { TIER_LIMITS, type Tier } from "@/lib/tenant/types";
 
 export const dynamic = "force-dynamic";
 
@@ -167,6 +168,12 @@ async function handlePaymentRequest(
   try {
     // 4a. Activate subscription
     const subscription = await activateSubscription(supabase, institutionId, tier as Tier);
+
+    // 4a.1. Grant monthly credits for the new billing period
+    const tierLimits = TIER_LIMITS[tier as keyof typeof TIER_LIMITS];
+    if (tierLimits) {
+      await grantMonthlyCredits(supabase, institutionId, tierLimits.monthlyCredits);
+    }
 
     // 4b. Create payment record (linked to new subscription)
     const payment = await createPaymentRecord(supabase, {
@@ -343,6 +350,12 @@ async function handleRecurringBilling(
       }
 
       await extendPeriod(supabase, subscription.id);
+
+      // Grant monthly credits for the renewed period.
+      const renewalLimits = TIER_LIMITS[subscription.tier as keyof typeof TIER_LIMITS];
+      if (renewalLimits) {
+        await grantMonthlyCredits(supabase, subscription.institutionId, renewalLimits.monthlyCredits);
+      }
 
       // Create a payment record for the recurring charge.
       const amountRaw = (payload["amount"] as string | undefined) ?? "0";

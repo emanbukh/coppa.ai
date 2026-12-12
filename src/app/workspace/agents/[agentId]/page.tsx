@@ -13,7 +13,9 @@ import { chooseModel, filterUserFacingModels } from "@/lib/ai/models";
 import { loadSkill } from "@/lib/agents/skills/loader.server";
 import { ProjectPanel } from "@/components/projects/project-panel";
 import { can } from "@/lib/rbac/roles";
-import { Icon } from "@/components/m3";
+import { getTenantConfig } from "@/lib/tenant/config";
+import { TIER_LIMITS } from "@/lib/tenant/types";
+import { Icon, Button } from "@/components/m3";
 
 const storedFileSchema = z.object({
   id: z.uuid(),
@@ -60,6 +62,25 @@ export default async function AgentPage({ params, searchParams }: PageProps<"/wo
   const sp = await searchParams;
   const requested = z.uuid().safeParse(sp.c);
   const supabase = await createClient();
+
+  const tenantConfigForGate = await getTenantConfig(supabase, membership.institutionId);
+  const canChat = TIER_LIMITS[tenantConfigForGate?.tier ?? "free"].canChat;
+  if (!canChat) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-8">
+        <div className="text-center max-w-md">
+          <Icon name="auto_awesome" size={48} className="text-[var(--md-sys-color-primary)] mx-auto mb-4" />
+          <h1 className="type-headline-small font-semibold mb-2">Upgrade to access JARVIS</h1>
+          <p className="type-body-medium text-[var(--md-sys-color-on-surface-variant)] mb-6">
+            JARVIS AI chat is available on Basic and Pro plans. Get academic guidance, document reviews, and compliance checks.
+          </p>
+          <Button variant="filled" href="/workspace/settings/subscription">
+            Upgrade Plan
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   const { data: conversations } = await supabase
     .from("conversations")

@@ -217,4 +217,11 @@ export async function checkAndExpire(
   if (error) throw new Error(`Failed to expire subscription: ${error.message}`);
 
   await updateTenantConfig(supabase, institutionId, { tier: "free" });
+
+  // Reset monthly credits — free tier has none.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (supabase as any)
+    .from("credit_balances")
+    .update({ monthly_credits: 0, monthly_reset_at: null, updated_at: new Date().toISOString() })
+    .eq("institution_id", institutionId);
 }

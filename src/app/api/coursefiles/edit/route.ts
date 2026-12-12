@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser, getActiveMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { jsonError } from "@/lib/http/errors";
+import { TIER_LIMITS } from "@/lib/tenant/types";
 import type { PmNode } from "@/lib/export/model";
 
 export const dynamic = "force-dynamic";
@@ -78,11 +79,11 @@ export async function POST(request: Request) {
 
   const supabase = await createClient();
 
-  // Free tier cannot edit
   const { getTenantConfig } = await import("@/lib/tenant/config");
   const tenantConfig = await getTenantConfig(supabase, membership.institutionId);
-  if (!tenantConfig || tenantConfig.tier === "free") {
-    return jsonError(403, "upgrade_required", "Document editing is available on Basic and Pro plans.");
+  const limits = TIER_LIMITS[tenantConfig?.tier ?? "free"];
+  if (!limits.canEdit) {
+    return jsonError(403, "upgrade_required", "Document editing requires Basic or Pro plan.");
   }
 
   const url = new URL(request.url);
