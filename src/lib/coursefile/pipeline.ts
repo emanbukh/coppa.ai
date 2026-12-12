@@ -34,6 +34,12 @@ export interface PipelineInput {
   channel: "whatsapp" | "web";
   supabase: SupabaseClient;
   onProgress?: (message: string) => Promise<void>;
+  /** Credit reservation — pipeline confirms or releases after generation. */
+  creditReservation?: {
+    transactionId: string;
+    source: "monthly" | "purchased";
+    institutionId: string;
+  } | null;
 }
 
 export interface PipelineResult {
@@ -47,6 +53,8 @@ export interface PipelineResult {
   totalTokens: number;
   costMyr: number;
   durationMs: number;
+  /** Number of documents that generated successfully (score > 0). */
+  successfulDocs: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -332,6 +340,21 @@ export async function runPipeline(
       }
     }
 
+    // Credit confirmation/release based on successful document count
+    const successfulDocs = results.filter(r => r.score > 0).length;
+
+    if (input.creditReservation) {
+      const { confirmCredit, releaseCredit } = await import("@/lib/credits/balance");
+      if (successfulDocs >= 4) {
+        await confirmCredit(supabase, input.creditReservation.institutionId, eventId);
+        log.info("pipeline: credit confirmed", { eventId, successfulDocs });
+      } else {
+        await releaseCredit(supabase, input.creditReservation.institutionId, eventId, input.creditReservation.source);
+        log.info("pipeline: credit released", { eventId, successfulDocs });
+        await progress("Generation mostly failed. Your credit has been returned.");
+      }
+    }
+
     // 10b. Cross-document consistency check
     await progress("Checking cross-document consistency...");
     const docMap = new Map<DocType, Record<string, unknown>>();
@@ -605,6 +628,7 @@ export async function runPipeline(
       totalTokens,
       costMyr,
       durationMs,
+      successfulDocs,
     };
   } catch (err) {
     // Mark the event as failed

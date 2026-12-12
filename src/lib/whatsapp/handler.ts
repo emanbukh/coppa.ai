@@ -312,11 +312,10 @@ export async function handleWhatsAppMessage(
   // 7. DOCUMENT UPLOAD → Tenant-aware pipeline with tier limits and progress
   // =========================================================================
   if (documentText && input.document) {
+    let reservation: { transactionId: string; source: "monthly" | "purchased" } | null = null;
     try {
       // 1. Get tenant config
       const { getTenantConfig: getTc, createTenantConfig } = await import("@/lib/tenant/config");
-      const { getMonthlyGenerationCount } = await import("@/lib/tenant/events");
-      const { TIER_LIMITS } = await import("@/lib/tenant/types");
 
       if (!institutionId) {
         await sendText(config, replyTo,
@@ -336,16 +335,21 @@ export async function handleWhatsAppMessage(
         tc = { ...tc, institutionId };
       }
 
-      // 2. Check generation limits
-      // TODO: replace with credit check (Task 3+)
-      const monthlyCount = await getMonthlyGenerationCount(supabase, institutionId);
-      const limits = TIER_LIMITS[tc.tier];
-      const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
-      if (creditCap > 0 && monthlyCount >= creditCap) {
+      // 2. Check credits
+      const { getCreditBalance, totalCredits: totalCred, reserveCredit } = await import("@/lib/credits/balance");
+      const balance = await getCreditBalance(supabase, institutionId);
+      if (totalCred(balance) < 1) {
         await sendText(config, replyTo,
-          `Generation limit reached (${monthlyCount}/${creditCap} this month).\n\n` +
-          `To unlock more generations, reply *upgrade* to see available plans, or visit:\n` +
-          `${input.appUrl}/workspace/settings/subscription`);
+          `No credits remaining.\n\n` +
+          `Buy credits: ${input.appUrl}/workspace/settings/subscription\n` +
+          `Or reply "buy credits" for a payment link.`);
+        return;
+      }
+
+      // Reserve 1 credit
+      reservation = await reserveCredit(supabase, institutionId, "pending");
+      if (!reservation) {
+        await sendText(config, replyTo, "No credits remaining. Buy credits or upgrade your plan.");
         return;
       }
 
@@ -362,6 +366,11 @@ export async function handleWhatsAppMessage(
         supabase,
         // Suppress all progress messages — we only send start + final output
         onProgress: async () => {},
+        creditReservation: {
+          transactionId: reservation.transactionId,
+          source: reservation.source,
+          institutionId,
+        },
       });
 
       // 4. Build download links from Supabase Storage (signed URLs, 7 days)
@@ -453,6 +462,15 @@ export async function handleWhatsAppMessage(
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : String(err);
       log.error("whatsapp.pipeline_failed", { err: errMsg, institutionId, stack: err instanceof Error ? err.stack?.slice(0, 500) : undefined });
+
+      // Release credit on pipeline error
+      if (reservation) {
+        try {
+          const { releaseCredit: relCredit } = await import("@/lib/credits/balance");
+          await relCredit(supabase, institutionId, "pending", reservation.source);
+        } catch { /* ignore release errors */ }
+      }
+
       try {
         await sendText(config, replyTo,
           "Sorry, something went wrong while generating your coursefiles. Please try uploading your document again.");
