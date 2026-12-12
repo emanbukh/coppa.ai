@@ -63,11 +63,11 @@ export class WahaManager {
       await this.request("POST", `/api/sessions/${sessionName}/start`);
     } catch { /* session may already be running */ }
 
-    // 3. Request a pairing code
+    // 3. Request a pairing code (NOWEB engine doesn't support 'method' parameter)
     const result = await this.request<{ code: string }>(
       "POST",
       `/api/${sessionName}/auth/request-code`,
-      { phoneNumber, method: "code" },
+      { phoneNumber },
     );
 
     log.info("waha: session created and pairing code requested", { session: sessionName });
