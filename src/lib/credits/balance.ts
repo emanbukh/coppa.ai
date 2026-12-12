@@ -33,13 +33,13 @@ export async function getCreditBalance(
   institutionId: string
 ): Promise<CreditBalance> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase as any)
+  const { data } = await (supabase as any)
     .from("credit_balances")
     .select("monthly_credits, purchased_credits, monthly_reset_at")
     .eq("institution_id", institutionId)
-    .single();
+    .maybeSingle();
 
-  if (!error && data) {
+  if (data) {
     return data as CreditBalance;
   }
 
@@ -65,7 +65,17 @@ export async function getCreditBalance(
     });
 
   if (insertError) {
-    throw new Error(`Failed to create credit balance: ${insertError.message}`);
+    // Conflict (row created by another request) or RLS — try reading again
+    log.warn("credit.balance_insert_failed", { institutionId, error: insertError.message });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: retry } = await (supabase as any)
+      .from("credit_balances")
+      .select("monthly_credits, purchased_credits, monthly_reset_at")
+      .eq("institution_id", institutionId)
+      .maybeSingle();
+    if (retry) return retry as CreditBalance;
+    // Last resort: return zero balance rather than crashing
+    return { monthly_credits: 0, purchased_credits: 0, monthly_reset_at: null };
   }
 
   if (freeCredits > 0) {
@@ -104,7 +114,7 @@ export async function reserveCredit(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error: updateError, count } = await (supabase as any)
     .from("credit_balances")
-    .update({ [field]: currentValue - 1, updated_at: new Date().toISOString() })
+    .update({ [field]: currentValue - 1, updated_at: new Date().toISOString() }, { count: "exact" })
     .eq("institution_id", institutionId)
     .gte(field, 1);
 
@@ -112,7 +122,7 @@ export async function reserveCredit(
     throw new Error(`Failed to reserve credit: ${updateError.message}`);
   }
 
-  if (!count || count === 0) {
+  if (count === 0) {
     // Another request won the race — balance dropped to 0 before we updated
     log.warn("credit.reserve.race_lost", { institutionId, generationEventId });
     return null;
