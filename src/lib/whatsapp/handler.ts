@@ -482,18 +482,28 @@ export async function handleWhatsAppMessage(
   // =========================================================================
   // 7.5. Credit purchase keyword check
   // =========================================================================
-  const creditKeywords = /^(buy\s*credits?|beli\s*kredit|topup|top.up)/i;
+  const creditKeywords = /^(buy\s*credits?|beli\s*kredit|topup|top.up|credit\s*generation|kredit\s*penjanaan|baki\s*kredit|credit\s*balance|my\s*credits?|berapa\s*kredit)/i;
   if (creditKeywords.test(text)) {
+    const { getCreditBalance, totalCredits: totalCred2 } = await import("@/lib/credits/balance");
     const { listPacks } = await import("@/lib/credits/packs");
+    const balance = await getCreditBalance(supabase, institutionId);
+    const total = totalCred2(balance);
     const packs = await listPacks(supabase);
     const packList = packs
       .map((p, i) => `${i + 1}. ${p.credits} credits \u2014 RM ${p.priceMyr.toFixed(2)}`)
       .join("\n");
 
+    const balanceInfo = total > 0
+      ? `Your balance: ${total} credit${total === 1 ? "" : "s"} remaining` +
+        (balance.monthly_credits > 0 ? ` (${balance.monthly_credits} monthly + ${balance.purchased_credits} purchased)` : "") +
+        `\n\n`
+      : `Your balance: 0 credits\n\n`;
+
     await sendText(config, replyTo,
+      balanceInfo +
       `Credit Packs:\n\n${packList}\n\n` +
-      `To buy, visit:\n${input.appUrl}/workspace/settings/subscription\n\n` +
-      `Or reply with the pack number (1, 2, or 3).`);
+      `1 credit = 1 coursefile generation (7 documents)\nCredits never expire.\n\n` +
+      `To buy: ${input.appUrl}/workspace/settings/subscription`);
 
     await db.from("whatsapp_messages").insert({
       conversation_id: conversationId, institution_id: institutionId,
