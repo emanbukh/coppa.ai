@@ -200,9 +200,12 @@ export function requestParamsFor(modelId: string, option: ModelOption | null, ef
   };
 }
 
-/** Pick the model key: requested if offered, else the default if offered, else the first (sorted) model. */
+/** Pick the model key: requested if offered, else the default if offered, else the first (sorted) model.
+ * Internal/test variants (`:tencent`, `:night`, `:netra`, etc.) are never selected even when present in
+ * the provided list — this is a defence-in-depth guard for callers that pass an unfiltered model list. */
 export function chooseModel(models: ModelOption[], requested: string | null | undefined, fallbackDefault: string | null): string | null {
-  const keys = new Set(models.map((m) => m.key));
+  const userFacing = models.filter((m) => !isInternalModel(m.id));
+  const keys = new Set(userFacing.map((m) => m.key));
   const norm = (v: string | null | undefined) => {
     const p = parseModelKey(v);
     return p ? modelKey(p.provider, p.id) : null;
@@ -211,7 +214,7 @@ export function chooseModel(models: ModelOption[], requested: string | null | un
   if (r && keys.has(r)) return r;
   const d = norm(fallbackDefault);
   if (d && keys.has(d)) return d;
-  return sortModels(models)[0]?.key ?? null;
+  return sortModels(userFacing)[0]?.key ?? null;
 }
 
 export function lastFour(key: string): string {
