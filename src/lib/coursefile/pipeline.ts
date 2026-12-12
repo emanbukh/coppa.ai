@@ -325,12 +325,12 @@ export async function runPipeline(
         // Inject trigger findings + student data notice as extra context for CQI document
         const extraContext = docType === "cqi"
           ? (cqiTriggerContext +
-            "\n\nIMPORTANT: Student performance data (marks, grades) is NOT available. " +
-            "For all student-data-dependent sections (student_performance, clo_attainment, executive_summary statistics), " +
-            "use [DATA REQUIRED] placeholders instead of fabricating data. " +
-            "Example: 'Class mean: [DATA REQUIRED — insert actual class mean]'. " +
-            "Generate the CQI structure, methodology, and action plan based on the course design analysis. " +
-            "The lecturer will fill in actual student data later.")
+            "\n\nIMPORTANT — DATA AVAILABILITY:" +
+            "\n- AVAILABLE: Course info, CLOs, PLOs, CLO-PLO mapping, assessments, topics, SLT — USE these fully in sections like clo_plo_mapping, rubric_findings, action_plan." +
+            "\n- NOT AVAILABLE: Student marks, grades, pass rates, class mean, attainment rates — these are ONLY for sections student_performance and clo_attainment." +
+            "\n- For student_performance and clo_attainment ONLY: use [DATA REQUIRED — insert actual value] placeholders." +
+            "\n- For executive_summary: write the structure but use [DATA REQUIRED] for specific statistics (class mean, pass rate)." +
+            "\n- For ALL OTHER sections (clo_plo_mapping, rubric_findings, action_plan, cqi_statement, measurement_notes): generate FULL content using the available course data. Do NOT leave tables empty.")
           : undefined;
         const scoringResult = await generateWithScoringLoop(
           docType,
