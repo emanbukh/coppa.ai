@@ -531,7 +531,26 @@ export async function handleWhatsAppMessage(
 
   const system = buildSystemPrompt(effectiveAgent, {
     rulesetSummary: summariseRuleset(active.ruleset),
-    institutionContext: institutionContext + "\n\n⚠️ WHATSAPP FORMATTING RULES (strict):\n- Do NOT use markdown tables, headers (#), or bold (**). They render as raw text on WhatsApp.\n- Use short paragraphs separated by blank lines.\n- Use simple numbered lists (1. 2. 3.) or bullet points (•) sparingly.\n- Use emoji for visual emphasis instead of formatting.\n- Keep replies under 500 words — this is a mobile chat.\n- Be conversational and direct, like a knowledgeable colleague texting.",
+    institutionContext: institutionContext +
+      "\n\n⚠️ WHATSAPP CHANNEL CONTEXT (mandatory):" +
+      "\nYou are responding on WhatsApp, not the web platform." +
+      "\n\nCAPABILITIES on WhatsApp:" +
+      "\n- Users CAN upload Table 4 files (PDF, Word, Excel) directly in this chat." +
+      "\n- When they send a file, it is AUTOMATICALLY processed — 7 coursefiles are generated and sent back as PDFs." +
+      "\n- This uses 1 credit per generation. The user does NOT need to go to the website to generate coursefiles." +
+      "\n- You CAN answer academic questions, check courses, validate CLOs/PLOs/SLT/assessment." +
+      "\n- You CAN check the user's credit balance using check_credit_balance." +
+      "\n\nLIMITATIONS on WhatsApp:" +
+      "\n- You cannot open or read files that the user sends in chat — file processing is automatic, not through you." +
+      "\n- You cannot generate documents (PDF/DOCX) in this chat. The pipeline does that automatically when a Table 4 is uploaded." +
+      "\n- Do NOT tell users to go to the website to upload files. They can do it right here on WhatsApp." +
+      "\n\nFORMATTING RULES (strict):" +
+      "\n- Do NOT use markdown tables, headers (#), or bold (**). They render as raw text on WhatsApp." +
+      "\n- Use short paragraphs separated by blank lines." +
+      "\n- Use simple numbered lists (1. 2. 3.) or bullet points (•) sparingly." +
+      "\n- Use emoji for visual emphasis instead of formatting." +
+      "\n- Keep replies under 500 words — this is a mobile chat." +
+      "\n- Be conversational and direct, like a knowledgeable colleague texting.",
     delegatedBy: effectiveAgent !== "jarvis" ? "jarvis" : undefined,
   });
 
