@@ -7,6 +7,7 @@ import { getTenantConfig, createTenantConfig } from "@/lib/tenant/config";
 import { getCreditBalance, totalCredits } from "@/lib/credits/balance";
 import { Stepper, Icon } from "@/components/m3";
 import { FileUpload } from "@/components/app/file-upload";
+import { GenerationStatus } from "@/components/app/generation-status";
 
 export const metadata: Metadata = { title: "Upload Table 4" };
 
@@ -34,6 +35,8 @@ export default async function UploadPage() {
           documents automatically.
         </p>
       </header>
+
+      <GenerationStatus />
 
       <Stepper steps={["Upload", "Review", "Generate"]} current={0} />
 

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/rbac/roles";
 import { getCreditBalance, totalCredits } from "@/lib/credits/balance";
 import { getTenantConfig } from "@/lib/tenant/config";
+import { GenerationStatus } from "@/components/app/generation-status";
 import {
   Icon,
   Button,
@@ -122,6 +123,11 @@ export default async function DashboardPage() {
           {initials}
         </div>
       </header>
+
+      {/* Generation status (polls for active/recent generation) */}
+      <div className="px-4 sm:px-6 pb-2">
+        <GenerationStatus />
+      </div>
 
       {/* Greeting */}
       <div className="px-4 pb-2 sm:px-6">
