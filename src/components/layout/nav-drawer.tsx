@@ -139,6 +139,19 @@ export function NavDrawer({ items, recent, user }: NavDrawerProps) {
       />
       <div className="p-3 grid gap-1">
         <Link
+          href="/workspace/admin"
+          className={cn(
+            "flex h-11 items-center gap-3 rounded-full px-4",
+            "text-[14px] leading-[20px] tracking-[0.1px] font-medium",
+            "transition-colors duration-150",
+            "text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]",
+            "focus-visible:outline-3 focus-visible:outline-offset-2",
+          )}
+        >
+          <Icon name="admin_panel_settings" size={24} />
+          Admin
+        </Link>
+        <Link
           href="/workspace/settings"
           className={cn(
             "flex h-11 items-center gap-3 rounded-full px-4",
