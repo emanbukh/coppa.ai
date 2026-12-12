@@ -222,6 +222,46 @@ export async function runPipeline(
     courseCode: courseContext.course.code,
   });
 
+  // Auto-create/update course record so JARVIS find_courses can discover it
+  try {
+    const { data: existingCourse } = await supabase
+      .from("courses")
+      .select("id")
+      .eq("institution_id", tenantConfig.institutionId)
+      .eq("code", courseContext.course.code)
+      .maybeSingle();
+
+    if (existingCourse) {
+      await supabase.from("courses").update({
+        name: courseContext.course.name,
+        credits: courseContext.course.credits || null,
+        updated_at: new Date().toISOString(),
+      }).eq("id", existingCourse.id);
+      log.info("pipeline: updated existing course record", { courseId: existingCourse.id, code: courseContext.course.code });
+    } else {
+      const { data: newCourse } = await supabase.from("courses").insert({
+        institution_id: tenantConfig.institutionId,
+        code: courseContext.course.code,
+        name: courseContext.course.name,
+        credits: courseContext.course.credits || null,
+      }).select("id").single();
+      log.info("pipeline: created new course record", { courseId: newCourse?.id, code: courseContext.course.code });
+    }
+  } catch (err) {
+    // Non-fatal — course linking is a convenience for JARVIS, not critical to generation
+    log.warn("pipeline: course upsert failed", { err: err instanceof Error ? err.message : String(err) });
+  }
+
+  // Backfill SQL for existing generation_events without a course record:
+  // INSERT INTO courses (institution_id, code, name)
+  // SELECT DISTINCT ge.institution_id, ge.course_code, ge.course_name
+  // FROM generation_events ge
+  // WHERE ge.status = 'completed'
+  //   AND NOT EXISTS (
+  //     SELECT 1 FROM courses c
+  //     WHERE c.institution_id = ge.institution_id AND c.code = ge.course_code
+  //   );
+
   try {
     // 5. Report extracted summary
     await progress(
