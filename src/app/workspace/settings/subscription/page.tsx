@@ -5,26 +5,34 @@ import type { Metadata } from "next";
 import { requireMembership } from "@/lib/auth/dal";
 import { createClient } from "@/lib/supabase/server";
 import { createTenantConfig, getTenantConfig } from "@/lib/tenant/config";
-import { getMonthlyGenerationCount } from "@/lib/tenant/events";
 import { TIER_LIMITS, type Tier } from "@/lib/tenant/types";
 import { Card } from "@/components/m3/card";
 import { Icon } from "@/components/m3/icon";
 import { getActiveSubscription, checkAndExpire } from "@/lib/payment/subscriptions";
 import { listPayments } from "@/lib/payment/payments";
 import { listInvoices } from "@/lib/payment/invoices";
+import { getCreditBalance, totalCredits } from "@/lib/credits/balance";
+import { listPacks } from "@/lib/credits/packs";
 import { PaymentBanner } from "./payment-banner";
 import { UpgradeButton } from "./upgrade-button";
 import { AutoRenewToggle } from "./auto-renew-toggle";
 import { PaymentHistory } from "./payment-history";
+import { BuyPackButton } from "./buy-pack-button";
 
 export const metadata: Metadata = { title: "Subscription" };
+
+interface TierFeature {
+  label: string;
+  included: boolean;
+}
 
 interface TierDef {
   id: Tier;
   name: string;
   price: string;
   priceNote: string;
-  features: string[];
+  creditsLabel: string;
+  features: TierFeature[];
 }
 
 const TIER_DEFS: TierDef[] = [
@@ -33,11 +41,16 @@ const TIER_DEFS: TierDef[] = [
     name: "Free",
     price: "RM0",
     priceNote: "forever",
+    creditsLabel: "2 credits (one-time)",
     features: [
-      `${TIER_LIMITS.free.freeCredits} free generations`, // TODO: credit check
-      "Web workspace only",
-      `Up to ${TIER_LIMITS.free.maxRefs} references per document`,
-      `Quality target: ${TIER_LIMITS.free.qualityTarget}%`,
+      { label: "Download PDF", included: true },
+      { label: "Download DOCX", included: false },
+      { label: "Edit on platform", included: false },
+      { label: "Google Drive delivery", included: false },
+      { label: "JARVIS AI chat", included: false },
+      { label: `Quality retries: ${TIER_LIMITS.free.maxRetries}`, included: false },
+      { label: `Academic references: up to ${TIER_LIMITS.free.maxRefs}`, included: true },
+      { label: "Cross-doc validation", included: false },
     ],
   },
   {
@@ -45,12 +58,16 @@ const TIER_DEFS: TierDef[] = [
     name: "Basic",
     price: "RM9.90",
     priceNote: "/ month",
+    creditsLabel: `+${TIER_LIMITS.basic.monthlyCredits} credits / month`,
     features: [
-      `${TIER_LIMITS.basic.monthlyCredits} generations / month`, // TODO: credit check
-      "WhatsApp + Google Drive + web editor",
-      `Up to ${TIER_LIMITS.basic.maxRefs} references per document`,
-      `Quality target: ${TIER_LIMITS.basic.qualityTarget}%`,
-      `Up to ${TIER_LIMITS.basic.maxRetries} quality retries`,
+      { label: "Download PDF", included: true },
+      { label: "Download DOCX", included: true },
+      { label: "Edit on platform", included: true },
+      { label: "Google Drive delivery", included: true },
+      { label: "JARVIS AI chat (500K tokens/mo)", included: true },
+      { label: `Quality retries: ${TIER_LIMITS.basic.maxRetries}`, included: true },
+      { label: `Academic references: up to ${TIER_LIMITS.basic.maxRefs}`, included: true },
+      { label: "Cross-doc validation", included: true },
     ],
   },
   {
@@ -58,15 +75,25 @@ const TIER_DEFS: TierDef[] = [
     name: "Pro",
     price: "RM29.90",
     priceNote: "/ month",
+    creditsLabel: `+${TIER_LIMITS.pro.monthlyCredits} credits / month`,
     features: [
-      "Unlimited generations",
-      "WhatsApp + Google Drive + web editor",
-      `Up to ${TIER_LIMITS.pro.maxRefs} references per document`,
-      `Quality target: ${TIER_LIMITS.pro.qualityTarget}%`,
-      `Up to ${TIER_LIMITS.pro.maxRetries} quality retries`,
+      { label: "Download PDF", included: true },
+      { label: "Download DOCX", included: true },
+      { label: "Edit on platform", included: true },
+      { label: "Google Drive delivery", included: true },
+      { label: "JARVIS AI chat (2M tokens/mo)", included: true },
+      { label: `Quality retries: ${TIER_LIMITS.pro.maxRetries}`, included: true },
+      { label: `Academic references: up to ${TIER_LIMITS.pro.maxRefs}`, included: true },
+      { label: "Cross-doc validation", included: true },
     ],
   },
 ];
+
+function packName(credits: number): string {
+  if (credits <= 5) return "Starter";
+  if (credits <= 15) return "Standard";
+  return "Bulk";
+}
 
 export default async function SubscriptionPage() {
   const membership = await requireMembership();
@@ -77,12 +104,21 @@ export default async function SubscriptionPage() {
     config = await createTenantConfig(supabase, membership.institutionId);
   }
 
-  const monthlyCount = await getMonthlyGenerationCount(supabase, membership.institutionId);
   const currentTier = config.tier;
-  const limits = TIER_LIMITS[currentTier];
-  // TODO: replace with credit check (Task 3+)
-  const creditCap = limits.monthlyCredits + limits.freeCredits; // 0 /* TODO: credit check */
-  const maxLabel = creditCap === 0 ? "Unlimited" : String(creditCap);
+
+  const [balance, packs] = await Promise.all([
+    getCreditBalance(supabase, membership.institutionId),
+    listPacks(supabase),
+  ]);
+
+  const remaining = totalCredits(balance);
+
+  const resetDate = balance.monthly_reset_at
+    ? new Date(balance.monthly_reset_at).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+      })
+    : null;
 
   await checkAndExpire(supabase, membership.institutionId);
   const subscription = await getActiveSubscription(supabase, membership.institutionId);
@@ -93,39 +129,32 @@ export default async function SubscriptionPage() {
     <div className="grid gap-6 max-w-3xl">
       <div>
         <h1 className="text-[32px] leading-[40px] font-normal text-[var(--md-sys-color-on-surface)]">Subscription</h1>
-        <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">Your current plan and usage this month.</p>
+        <p className="text-[16px] leading-[24px] text-[var(--md-sys-color-on-surface-variant)]">Your current plan and credit balance.</p>
       </div>
 
       <Suspense>
         <PaymentBanner />
       </Suspense>
 
-      <Card variant="filled" className="p-6 grid gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-[16px] font-medium text-[var(--md-sys-color-on-surface)] capitalize">{currentTier} plan</span>
-          <span className="inline-flex h-7 items-center rounded-full px-3 text-[12px] font-medium border border-[var(--md-sys-color-outline)] text-[var(--md-sys-color-on-surface)]">
-            {monthlyCount} / {maxLabel} generations this month
-          </span>
-        </div>
-
-        {creditCap > 0 && (
-          <div
-            role="meter"
-            aria-label="Monthly generation usage"
-            aria-valuenow={monthlyCount}
-            aria-valuemin={0}
-            aria-valuemax={creditCap}
-            className="h-2 w-full overflow-hidden rounded-full bg-[var(--md-sys-color-surface-container-highest)]"
-          >
-            <div
-              aria-hidden
-              className="h-full rounded-full bg-[var(--md-sys-color-primary)] transition-all"
-              style={{
-                width: `${Math.min(100, (monthlyCount / creditCap) * 100)}%`,
-              }}
-            />
-          </div>
-        )}
+      {/* Credit balance */}
+      <Card variant="filled" className="p-6 grid gap-2">
+        <p className="text-[16px] font-medium text-[var(--md-sys-color-on-surface)]">
+          Credits:{" "}
+          <span className="tabular-nums">{remaining}</span> remaining
+        </p>
+        <ul className="grid gap-1 pl-1">
+          {balance.monthly_credits > 0 && (
+            <li className="flex items-center gap-2 text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+              <Icon name="refresh" size={18} className="shrink-0" aria-hidden />
+              {balance.monthly_credits} monthly
+              {resetDate ? ` (resets ${resetDate})` : ""}
+            </li>
+          )}
+          <li className="flex items-center gap-2 text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+            <Icon name="wallet" size={18} className="shrink-0" aria-hidden />
+            {balance.purchased_credits} purchased
+          </li>
+        </ul>
       </Card>
 
       <section aria-labelledby="plans-heading">
@@ -149,7 +178,8 @@ export default async function SubscriptionPage() {
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">{tier.name}</p>
                   {isCurrent && (
-                    <span className="inline-flex h-7 items-center gap-1 rounded-[8px] px-3 text-[12px] font-medium"
+                    <span
+                      className="inline-flex h-7 items-center gap-1 rounded-[8px] px-3 text-[12px] font-medium"
                       style={{
                         backgroundColor: "var(--md-sys-color-secondary-container)",
                         color: "var(--md-sys-color-on-secondary-container)",
@@ -165,16 +195,32 @@ export default async function SubscriptionPage() {
                     {tier.priceNote}
                   </span>
                 </p>
+                {/* Credits included */}
+                <p className="inline-flex items-center gap-1.5 text-[13px] font-medium rounded-full px-3 py-1 w-fit"
+                  style={{
+                    backgroundColor: "var(--md-sys-color-primary-container)",
+                    color: "var(--md-sys-color-on-primary-container)",
+                  }}
+                >
+                  <Icon name="bolt" size={18} aria-hidden />
+                  {tier.creditsLabel}
+                </p>
                 <ul className="grid gap-1.5" aria-label={`${tier.name} plan features`}>
                   {tier.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2 text-[14px] text-[var(--md-sys-color-on-surface)]">
-                      <Icon name="check" size={18} className="mt-0.5 shrink-0 text-[var(--md-sys-color-primary)]" />
-                      {feature}
+                    <li key={feature.label} className="flex items-start gap-2 text-[14px] text-[var(--md-sys-color-on-surface)]">
+                      {feature.included ? (
+                        <Icon name="check" size={18} className="mt-0.5 shrink-0 text-[var(--md-sys-color-primary)]" aria-label="Included" />
+                      ) : (
+                        <Icon name="remove" size={18} className="mt-0.5 shrink-0 text-[var(--md-sys-color-outline)]" aria-label="Not included" />
+                      )}
+                      <span className={feature.included ? undefined : "text-[var(--md-sys-color-on-surface-variant)]"}>
+                        {feature.label}
+                      </span>
                     </li>
                   ))}
                 </ul>
 
-                {/* Upgrade button for non-current paid tiers, downgrade not supported yet */}
+                {/* Upgrade button for non-current paid tiers */}
                 {!isCurrent && tier.id !== "free" && (
                   <div className="mt-2">
                     <UpgradeButton tier={tier.id as "basic" | "pro"} />
@@ -205,6 +251,36 @@ export default async function SubscriptionPage() {
           </time>
           .
         </p>
+      )}
+
+      {/* Credit Packs */}
+      {packs.length > 0 && (
+        <section aria-labelledby="packs-heading">
+          <h2 id="packs-heading" className="mb-1 text-[22px] leading-[28px] font-normal text-[var(--md-sys-color-on-surface)]">
+            Credit Packs
+          </h2>
+          <p className="mb-4 text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+            Top up anytime. 1 credit = 1 generation (7 documents). Purchased credits never expire.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {packs.map((pack) => (
+              <Card key={pack.id} variant="outlined" className="p-5 grid gap-3">
+                <p className="text-[18px] font-medium text-[var(--md-sys-color-on-surface)]">
+                  {packName(pack.credits)}
+                </p>
+                <div>
+                  <p className="text-[28px] leading-[36px] tabular-nums font-normal text-[var(--md-sys-color-on-surface)]">
+                    {pack.credits} credits
+                  </p>
+                  <p className="text-[14px] text-[var(--md-sys-color-on-surface-variant)]">
+                    RM {pack.priceMyr.toFixed(0)}
+                  </p>
+                </div>
+                <BuyPackButton packId={pack.id} />
+              </Card>
+            ))}
+          </div>
+        </section>
       )}
 
       <PaymentHistory payments={payments} invoices={invoices} />
