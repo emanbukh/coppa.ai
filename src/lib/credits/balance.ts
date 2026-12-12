@@ -128,6 +128,9 @@ export async function reserveCredit(
     return null;
   }
 
+  // generation_event_id is a UUID FK — pass null if not a valid UUID (e.g. "pending" placeholder)
+  const isValidUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(generationEventId);
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { data: txData, error: txError } = await (supabase as any)
     .from("credit_transactions")
@@ -136,7 +139,7 @@ export async function reserveCredit(
       type: "reserve",
       amount: -1,
       credit_source: source,
-      generation_event_id: generationEventId,
+      generation_event_id: isValidUuid ? generationEventId : null,
       description: "Credit reserved for generation",
     })
     .select("id")
